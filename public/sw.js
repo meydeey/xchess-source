@@ -6,15 +6,24 @@
 const CACHE = 'xchess-__XCHESS_RELEASE__'
 const INFO_PAGES = ['./support.html', './privacy.html']
 const SHELL = ['./', ...INFO_PAGES, './info.css', './manifest.webmanifest', './favicon.ico', './favicon.svg', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './engine/stockfish-19-lite-single.js', './engine/stockfish-19-lite-single.wasm', './packs/index.json', './packs/puzzles-2026-09.json', './packs/puzzles-motifs-2026-10.json', './packs/puzzles-advanced-2026-10.json']
+const SCENES = ['daily', 'throne', 'opening', 'mixed', 'attack', 'tactics', 'defense', 'technique', 'motifs', 'mate1', 'series', 'timed', 'rush', 'arena']
+const OBJECTS = [
+  ...Array.from({ length: 11 }, (_, index) => `rank-${index}`), ...Array.from({ length: 5 }, (_, index) => `tier-${index + 1}`),
+  'lines', 'volumes', 'openings', 'streak', 'goal', 'flawless', 'mastered', 'due', 'gambits', 'mates', 'chests', 'quests', 'ecos',
+  'rush', 'combo', 'both', 'fast', 'night', 'early', 'throne', 'heart', 'chestopen', 'shield', 'swords', 'key',
+]
+const COACHES = ['lina', 'volt', 'basalte', 'nox', 'silex'].flatMap((coach) =>
+  ['focused', 'frustrated', 'pleased', 'celebration'].map((mood) => `./art/coaches/${coach}-${mood}.webp`))
 const ART = [
-  './art/brand.webp', './art/opening.webp', './art/tactics.webp', './art/progress.webp',
-  './art/skill-mixed.webp', './art/skill-attack.webp', './art/skill-tactics.webp',
-  './art/skill-defense.webp', './art/skill-technique.webp', './art/skill-motifs.webp',
-  './art/advanced-warmup.webp', './art/advanced-series.webp', './art/advanced-timed.webp',
-  './art/advanced-rush.webp', './art/advanced-arena.webp',
-  ...Array.from({ length: 5 }, (_, index) => `./art/difficulty-${index + 1}.webp`),
+  './art/brand.webp',
+  ...SCENES.map((name) => `./art/scene-${name}.webp`),
+  ...OBJECTS.map((name) => `./art/objects/${name}.webp`),
+  ...COACHES,
 ]
 const MUSIC = Array.from({ length: 10 }, (_, i) => `./music/${String(i + 1).padStart(2, '0')}.mp3`)
+// The path carries the pack version: voices outlive a build, a v2 pack replaces this whole cache.
+const VOICES = 'xchess-voices-v1'
+const VOICE_LOCALES = ['en', 'fr', 'es', 'pt-BR', 'de']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => Promise.all([
@@ -26,7 +35,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== VOICES).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
       .then(() => self.clients.matchAll({ type: 'window' }))
       .then((windows) => {
@@ -34,6 +43,29 @@ self.addEventListener('activate', (event) => {
         for (const client of windows) client.navigate?.(client.url)?.catch(() => {})
       }),
   )
+})
+
+// Sent by a page whose player wants voices. Each missing clip is fetched on its own, so a failure
+// leaves the others usable and the next message resumes.
+async function installVoices(locale) {
+  const cache = await caches.open(VOICES)
+  const base = `./voices/v1/${locale}/`
+  const keep = async (url) => {
+    const cached = await cache.match(url)
+    if (cached) return cached
+    const response = await fetch(url)
+    if (!response.ok) throw new Error(`${url} ${response.status}`)
+    await cache.put(url, response.clone())
+    return response
+  }
+  const { clips } = await (await keep(`${base}index.json`)).json()
+  const files = Object.values(clips).map(({ file }) => base + file)
+  for (let i = 0; i < files.length; i += 5) await Promise.allSettled(files.slice(i, i + 5).map(keep))
+}
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type !== 'voices' || !VOICE_LOCALES.includes(event.data.locale)) return
+  event.waitUntil(installVoices(event.data.locale).catch(() => {}))
 })
 
 async function refreshPage(cache) {
@@ -61,7 +93,8 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  event.respondWith(caches.open(CACHE).then(async (cache) => {
+  const store = url.pathname.startsWith(new URL('./voices/v1/', self.registration.scope).pathname) ? VOICES : CACHE
+  event.respondWith(caches.open(store).then(async (cache) => {
     const key = infoPage ?? req
     const cached = await cache.match(key)
     if (cached) return cached

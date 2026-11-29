@@ -4,6 +4,7 @@
 import './style.css'
 import './board-themes.css'
 import './visual-shell.css'
+import './kit.css'
 import { platform } from './platform/index.js'
 import { createPersister } from './platform/persister.js'
 import { canonicalOpeningId, selection } from './data.js'
@@ -24,16 +25,18 @@ import * as exercises from './ui/exercises.js'
 import * as arena from './ui/arena.js'
 import * as games from './ui/games.js'
 import * as progress from './ui/progress.js'
+import * as challenges from './ui/challenges.js'
 import * as settings from './ui/settings.js'
 import * as selftest from './ui/selftest.js'
 import { createMusic, MUSIC_TRACKS } from './ui/music.js'
 import { openMusicAudio } from './ui/sound.js'
+import { installVoicePack } from './ui/coach-voice.js'
 import { boardThemesFor, equippedBoardTheme } from './core/board-themes.js'
 import { createGame, renderChip } from './ui/game.js'
 import { deviceLocale, resolveLocale, t } from './i18n.js'
 
 const storeBuild = import.meta.env.VITE_XCHESS_STORE === '1'
-const SCREENS = { today, firstOpening, library, opening, train: trainer, session, rush, exercises, arena, games, progress, settings, ...(storeBuild ? {} : { selftest }) }
+const SCREENS = { today, firstOpening, library, opening, train: trainer, session, rush, exercises, arena, games, progress, challenges, settings, ...(storeBuild ? {} : { selftest }) }
 const view = document.getElementById('view')
 const chipEl = document.getElementById('player-chip')
 const musicButton = document.getElementById('music-toggle')
@@ -171,6 +174,7 @@ async function saveSettings(patch) {
   state.settings = { ...state.settings, ...patch }
   updateEffectsButton()
   applyBoardTheme()
+  if (patch.sounds || patch.coachVoices || patch.locale) installVoicePack(state.settings)
   if (game) renderChip(chipEl, game.derive(), state.settings.locale)
   return true
 }
@@ -265,6 +269,7 @@ function parseRoute() {
   if (parts[0] === 'exercises') return { name: 'exercises', params: { mode: parts[1] || null, theme: parts[2] || null } }
   if (parts[0] === 'arena') return { name: 'arena', params: {} }
   if (parts[0] === 'games') return { name: 'games', params: { gameId: parts[1] || null } }
+  if (parts[0] === 'progress' && parts[1] === 'path') return { name: 'challenges', params: {} }
   if (parts[0] === 'progress') return { name: 'progress', params: { tab: parts[1] } }
   if (parts[0] === 'stats') return { name: 'progress', params: { tab: 'stats' } }
   if (parts[0] === 'settings') return { name: 'settings', params: { help: parts[1] === 'help' } }
@@ -314,12 +319,23 @@ function makeCtx(route) {
 }
 const NAV_OF = { firstOpening: 'today', session: 'today', rush: 'exercises', opening: 'library', train: 'library', arena: 'exercises', games: 'progress' }
 function navDestination(route) {
-  if (route.name === 'progress' && route.params.tab === 'path') return 'challenges'
   if (route.name === 'settings' && route.params.help) return 'help'
   return NAV_OF[route.name] ?? route.name
 }
+// Detail screens return to the section they belong to; every other screen shows its name.
+function backDestination({ name, params }) {
+  if (name === 'opening') return { route: 'library', href: '#/library' }
+  if (name === 'games' || (name === 'progress' && ['activity', 'memory', 'cards', 'trophies', 'atlas', 'stats'].includes(params.tab))) return { route: 'progress', href: '#/progress' }
+  if (name === 'exercises' && params.mode === 'theme') return { route: 'exercises', href: '#/exercises/themes', key: 'exercises.patterns' }
+  if (name === 'arena' || name === 'rush' || (name === 'exercises' && params.mode)) return { route: 'exercises', href: '#/exercises' }
+  return null
+}
+// 1 colour per section (charter): it tints the active tab and the page marks, actions stay amber.
+const HUES = { today: 'amber', library: 'blue', exercises: 'violet', challenges: 'coral', progress: 'green' }
 function highlightNav(route) {
   const top = navDestination(route)
+  document.body.dataset.hue = HUES[top] ?? 'amber'
+  document.body.dataset.section = top
   document.querySelectorAll('.app a[data-route]').forEach((link) => {
     if (link.dataset.route === top) link.setAttribute('aria-current', 'page')
     else link.removeAttribute('aria-current')
@@ -340,21 +356,11 @@ function applyShellLocale(route) {
   saveBanner.querySelector('button').textContent = t(locale, 'save.retry')
   document.querySelector('#levelup .eyebrow').textContent = t(locale, 'level.up')
   document.querySelector('#levelup .levelup-close').textContent = t(locale, 'continue')
-  const bar = document.getElementById('app-context')
-  if (route.name === 'today') {
-    const hasRepertoire = state.repertoire.length > 0
-    const nextOpening = !hasRepertoire && recommendation(eloToBand(state.settings.elo, state.settings.eloSource))
-    const href = hasRepertoire ? '#/session' : nextOpening ? `#/train/${encodeURIComponent(nextOpening.id)}` : '#/library/selection'
-    bar.innerHTML = `<a class="app-context-link" href="${href}">
-      <span class="app-context-icon"><svg class="nav-icon" aria-hidden="true"><use href="#app-library"/></svg></span>
-      <span><small>${t(locale, hasRepertoire ? 'today.repertoireSession' : 'opening.recommended')}</small><strong>${t(locale, hasRepertoire ? 'today.start' : nextOpening ? 'opening.train' : 'nav.library')}</strong></span>
-      <svg class="nav-icon context-chevron" aria-hidden="true"><use href="#app-chevron"/></svg>
-    </a>`
-  } else {
-    const key = navDestination(route)
-    const label = document.querySelector(`.app a[data-route="${key}"] span`)
-    bar.textContent = label?.textContent || ''
-  }
+  const label = (key) => t(locale, `nav.${key}`)
+  const back = backDestination(route)
+  document.getElementById('app-context').innerHTML = back
+    ? `<a class="app-back" href="${back.href}"><span aria-hidden="true">‹</span> ${back.key ? t(locale, back.key) : label(back.route)}</a>`
+    : `<span class="app-title">${label(navDestination(route))}</span>`
   updateMusicButton(music.state)
   updateEffectsButton()
 }
@@ -451,6 +457,7 @@ function setupInstallableWeb() {
 async function boot() {
   setupInstallableWeb()
   await loadState()
+  installVoicePack(state.settings)
   musicButton.addEventListener('click', () => { music.toggle() })
   effectsButton.addEventListener('click', () => { saveSettings({ sounds: !state.settings.sounds }) })
   music.subscribe((playback) => {

@@ -12,3 +12,5 @@ The application contains these third-party components:
 | chess.js | 1.4.0 | BSD-2-Clause | https://github.com/jhlywa/chess.js |
 
 The public source snapshot for each XChess release includes the exact source archives of chessground, Stockfish.js and Stockfish, with checksums in `THIRD_PARTY_SOURCES.md`. Opening and puzzle data from Lichess are CC0.
+
+The 225 coach voice clips in `public/voices/v1` were synthesised for XChess with Gemini 2.5 Flash TTS through OpenRouter, from text lines written for the app. They are audio assets separate from the XChess code.

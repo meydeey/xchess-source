@@ -22,6 +22,19 @@ export function createMusic({ openAudio, fetchTrack = fetchAudio, random = Math.
   let offset = 0
   let buffer = null
   let queue = []
+  let ducked = false
+  let output = null
+
+  // A single gain node carries every track, so a track started during a coach line is lowered too.
+  function destinationOf(context) {
+    if (!context.createGain) return context.destination
+    if (output?.context !== context) {
+      output = context.createGain()
+      output.connect(context.destination)
+      output.gain.value = ducked ? 0.5 : 1
+    }
+    return output
+  }
 
   function update(status, index = state.index) {
     state = { index, status }
@@ -56,7 +69,7 @@ export function createMusic({ openAudio, fetchTrack = fetchAudio, random = Math.
       buffer = decoded
       const node = context.createBufferSource()
       node.buffer = buffer
-      node.connect(context.destination)
+      node.connect(destinationOf(context))
       node.onended = () => {
         if (currentSource?.node !== node) return
         node.disconnect()
@@ -105,6 +118,11 @@ export function createMusic({ openAudio, fetchTrack = fetchAudio, random = Math.
     },
     select,
     next,
+    // -6 dB while a coach speaks.
+    duck(active) {
+      ducked = active
+      if (output) output.gain.value = active ? 0.5 : 1
+    },
     subscribe(listener) {
       listeners.add(listener)
       listener(state)

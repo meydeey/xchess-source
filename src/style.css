@@ -1,14 +1,14 @@
-/* Graphite and brass, shared by the navigation, panels and controls. */
+/* Graphite ground and amber action. The other colours of the charter live in kit.css. */
 :root {
-  --ground: #141416;
-  --surface: #1e1e21;
-  --raise: #28282c;
-  --ink: #f5f3ef;
-  --muted: #bab7b3;
-  --line: #3b3b41;
-  --accent: #e5a047;
+  --ground: #15151a;
+  --surface: #1f1f26;
+  --raise: #292932;
+  --ink: #f6f3ec;
+  --muted: #b9b6b2;
+  --line: #3a3a45;
+  --accent: #eda640;
   --accent-ink: #24160b;
-  --accent-soft: #38291c;
+  --accent-soft: #3d2a12;
   --good: #a9dcb8;
   --good-soft: #263b31;
   --warn: #e6b16a;
@@ -22,10 +22,10 @@
   --sq-dark: #80838c;
   --sq-last: #d6a35980;
   --sq-dest: #2525299e;
-  --nav-bg: #19191c;
+  --nav-bg: #19191f;
   --nav-ink: #c7c4c0;
-  --nav-hover: #222225;
-  --nav-selected: #2d271f;
+  --nav-hover: #ffffff0d;
+  --nav-selected: #3d2a12;
   --nav-focus: #e6b16a;
   --rail-width: clamp(174px, 17.5vw, 206px);
   --safe-top: env(safe-area-inset-top, 0px);
@@ -261,7 +261,6 @@ h2 {
 .sheet .mv.current { background: var(--accent); color: var(--accent-ink); }
 .sheet .mv.pending { color: var(--accent); font-weight: 600; animation: blink 1.2s ease-in-out infinite; }
 @keyframes blink { 50% { opacity: 0.35; } }
-.sheet:empty::before { content: 'Aucun coup joué.'; display: block; padding: 4px 8px; color: var(--muted); font-family: var(--f-body); font-size: 13px; }
 
 .choices { display: flex; flex-wrap: wrap; gap: 8px; }
 .choices:empty { display: none; }
@@ -966,12 +965,6 @@ main.stage { display: flex; flex-direction: column; gap: 14px; flex: 1 1 auto; m
    Jeu (spec V2 L10, ADR-0007) : pastille du joueur, Aujourd'hui, HUD de combo, célébrations,
    Rush, Progrès (trophées, Atlas ECO, XP des 14 derniers jours)
    ====================================================================================== */
-:root {
-  --gold: #c9a227;
-  --silver: #9a9cab;
-  --bronze: #b0703c;
-}
-
 /* ---------- boutons-liens d'appel à l'action ---------- */
 .cta {
   appearance: none;
@@ -1034,23 +1027,6 @@ kbd { font-family: var(--f-mono); font-size: 10px; padding: 1px 4px; border: 1px
 .chip-goal b { position: relative; font-size: 8.5px; letter-spacing: -0.03em; }
 .chip-goal.met { background: var(--good); }
 .chip-goal.met::before { inset: 0; background: none; width: 6px; height: 11px; margin: auto; border: solid #fff; border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); border-radius: 0; }
-@media (min-width: 641px) {
-  .app-tools .player-chip:not(:empty) {
-    --raise: var(--nav-hover);
-    --line: var(--slate);
-    --accent: #f2a28f;
-    --muted: var(--nav-ink);
-    --fire: #f1a26d;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    column-gap: 5px;
-    row-gap: 2px;
-    padding: 8px;
-    border-radius: 6px;
-    color: var(--nav-ink);
-  }
-  .app-tools .chip-bar { grid-column: 1 / -1; grid-row: 2; width: 100%; }
-}
 
 /* ---------- cartes ---------- */
 .card {
@@ -1254,7 +1230,7 @@ kbd { font-family: var(--f-mono); font-size: 10px; padding: 1px 4px; border: 1px
   background: radial-gradient(circle at 18% 20%, color-mix(in srgb, var(--gold) 22%, var(--raise)), var(--raise) 68%);
   animation: trophy-toast-in 0.55s cubic-bezier(0.16, 1.3, 0.3, 1);
 }
-.game-toast .toast-symbol { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: color-mix(in srgb, var(--gold) 20%, var(--surface)); font-size: 27px; }
+.game-toast .toast-symbol { width: 46px; height: 46px; object-fit: contain; }
 .game-toast .toast-copy { display: grid; gap: 3px; min-width: 0; }
 .game-toast .toast-copy small { color: var(--ink); font-size: 13px; }
 .game-toast .toast-sparkle { position: absolute; top: 3px; right: 12px; color: var(--gold); font-size: 19px; animation: trophy-sparkle 1.2s ease-out both; }
@@ -1292,9 +1268,7 @@ kbd { font-family: var(--f-mono); font-size: 10px; padding: 1px 4px; border: 1px
   animation: pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3);
 }
 .levelup-card p { margin: 0; position: relative; }
-.levelup-medallion { width: 72px; height: 72px; border-radius: 50%; margin-bottom: 6px; }
-:is(.reward-medallion, .home-level-emblem, .levelup-medallion)[src$='/rank-rare.webp'] { filter: hue-rotate(185deg) saturate(.78); }
-:is(.reward-medallion, .home-level-emblem, .levelup-medallion)[src$='/rank-epic.webp'] { filter: hue-rotate(230deg) saturate(.73); }
+.levelup-medallion { width: 132px; height: 132px; object-fit: contain; margin-bottom: 6px; }
 .levelup-level { font: 600 42px/1.05 var(--f-display); color: var(--accent); }
 .levelup-title { font-size: 18px; font-weight: 600; }
 .levelup-next { font-size: 13px; color: var(--muted); }
@@ -1427,9 +1401,9 @@ kbd { font-family: var(--f-mono); font-size: 10px; padding: 1px 4px; border: 1px
 .arena-fen button:hover { border-color: var(--accent); }
 .arena-moves { min-height: 48px; max-height: 180px; overflow-y: auto; margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--raise); font-size: 13px; line-height: 1.7; }
 .arena-fen { margin-top: auto; border-top: 1px solid var(--line); padding-top: 12px; }
-.arena-fen summary { cursor: pointer; }
+.arena-fen summary { min-height: 44px; padding-block: 10px; cursor: pointer; }
 .arena-fen label { display: block; margin-top: 10px; font-size: 13px; color: var(--muted); }
-.arena-fen input { display: block; width: 100%; min-height: 42px; margin: 6px 0 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--raise); color: var(--ink); font: 12px var(--f-mono); }
+.arena-fen input { display: block; width: 100%; min-height: 44px; margin: 6px 0 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--raise); color: var(--ink); font: 12px var(--f-mono); }
 .arena-fen-error { margin: 8px 0 0; color: var(--bad); }
 .variation-help { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
 @media (max-width: 640px) {
@@ -1609,16 +1583,16 @@ kbd { font-family: var(--f-mono); font-size: 10px; padding: 1px 4px; border: 1px
 .trophy { display: grid; gap: 10px; align-content: start; padding: 15px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
 .trophy.unlocked { background: radial-gradient(circle at 30px 30px, color-mix(in srgb, var(--gold) 13%, var(--surface)), var(--surface) 70%); }
 .trophy.done { border-color: var(--gold); }
-.trophy-symbol { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--gold) 42%, var(--line)); background: color-mix(in srgb, var(--gold) 13%, var(--raise)); font-size: 30px; line-height: 1; }
-.trophy:not(.unlocked) .trophy-symbol { opacity: 0.72; }
 .trophy-content { display: grid; gap: 7px; }
 .trophy header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .trophy header b { font-size: 14px; }
 .trophy p { margin: 0; font-size: 12.5px; color: var(--muted); }
 .trophy small { font-size: 11.5px; color: var(--muted); }
-.medals { display: inline-flex; flex: 0 0 auto; gap: 1px; }
-.trophy-medal { font-size: 18px; line-height: 1; filter: grayscale(1); opacity: 0.3; }
-.trophy-medal.on { filter: none; opacity: 1; }
+.medals { display: inline-flex; flex: 0 0 auto; gap: 4px; }
+.trophy-medal { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
+.trophy-medal.on { background: var(--bronze); }
+.trophy-medal.on + .trophy-medal.on { background: var(--silver); }
+.trophy-medal.on + .trophy-medal.on + .trophy-medal.on, .trophy-medal.on:only-child { background: var(--gold); }
 
 .atlas { display: grid; gap: 12px; }
 .atlas-summary { margin: 0; font-size: 14px; }

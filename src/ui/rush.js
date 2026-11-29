@@ -13,6 +13,8 @@ import { rushPositions, drawRush, createRng, RUSH } from '../core/game.js'
 import { moveLabel } from '../core/lines.js'
 import { t } from '../i18n.js'
 import { resolveOpening, getCachedLines, escapeHtml } from './shared.js'
+import { scene } from './kit.js'
+import '../visual-exercises.css'
 import * as sound from './sound.js'
 
 const RECENT = 8 // positions récentes écartées du tirage
@@ -35,7 +37,7 @@ export async function mount(host, ctx) {
   const { state, game, saveProgress, setActions } = ctx
   const locale = state.settings.locale
   const tr = (key, values) => t(locale, key, values)
-  host.innerHTML = `<p class="eyebrow"><a href="#/exercises">${tr('exercises.back')}</a></p><h1>XChess Rush</h1><p class="empty">${tr('rush.preparing')}</p>`
+  host.innerHTML = `<h1 class="x-title">XChess Rush</h1><p class="empty">${tr('rush.preparing')}</p>`
 
   const items = []
   for (const id of Object.keys(state.progress)) {
@@ -47,13 +49,13 @@ export async function mount(host, ctx) {
   const positions = rushPositions(items, Date.now())
   if (positions.length < RUSH.minPositions) {
     host.innerHTML = `
-      <p class="eyebrow"><a href="#/exercises">${tr('exercises.back')}</a></p><h1>XChess Rush</h1>
-      <div class="exercise-warmup rush-locked-card">
-        <div class="exercise-warmup-copy">
-          <p>${tr('rush.locked', { count: positions.length, needed: RUSH.minPositions })}</p>
-          <a class="cta primary" href="#/library">${tr('library.title')}</a>
-        </div>
-        <span class="exercise-warmup-photo"><img class="exercise-warmup-art" src="/art/advanced-rush.webp" alt="" decoding="async"></span>
+      <div class="x-stack">
+      <h1 class="x-title">XChess Rush</h1>
+      <section class="exercise-warm" data-hue="green">
+        ${scene('rush', 'exercise-warm-art')}
+        <p>${tr('rush.locked', { count: positions.length, needed: RUSH.minPositions })}</p>
+        <a class="x-btn x-btn-primary" href="#/library">${tr('library.title')}</a>
+      </section>
       </div>
     `
     setActions({})
@@ -62,9 +64,9 @@ export async function mount(host, ctx) {
 
   host.classList.add('board-screen', 'rush-screen')
   host.innerHTML = `
-    <div class="rush">
+    <div class="rush" data-hue="green">
       <header class="rush-top rush-toolbar">
-        <div class="rush-identity"><a class="rush-back" href="#/exercises" aria-label="${tr('exercises.back')}" title="${tr('exercises.back')}"><span aria-hidden="true">←</span></a><h1 class="rush-title">Rush</h1></div>
+        <div class="rush-identity"><h1 class="rush-title">Rush</h1></div>
         <div class="rush-hud" aria-live="off">
           <span class="rush-time mono" title="${tr('rush.timeRemaining')}">${fmtTime(RUSH.seconds * 1000)}</span>
           <span class="rush-lives" title="${tr('rush.lives')}"></span>
@@ -78,7 +80,7 @@ export async function mount(host, ctx) {
           <div class="board-foot"><span class="line-name"></span></div>
         </section>
         <div class="drill-info rush-visual-panel">
-          <img class="exercise-session-art" src="/art/advanced-rush.webp" data-art="advanced-rush" alt="" decoding="async">
+          ${scene('rush', 'exercise-session-art')}
           <p class="rush-prompt"></p>
           <p class="feedback" data-tone="neutral">${tr('rush.positions', { count: positions.length })}</p>
           <div class="rush-intro">

@@ -4,13 +4,15 @@
 // passent des faits (ligne terminée, Rush fini) ; il ne connaît ni le plateau ni les arbres.
 import * as core from '../core/game.js'
 import { localDateStr } from '../core/srs.js'
+import { dailyOf } from '../core/daily.js'
+import { eloToBand } from '../core/metrics.js'
+import { suggestedOpening } from '../core/opening-practice.js'
 import { canonicalActivity } from '../core/journal.js'
 import { selection, openings, fullIndex, canonicalOpeningId } from '../data.js'
 import { resolveOpening } from './shared.js'
 import * as sound from './sound.js'
 import { t } from '../i18n.js'
-import { ACHIEVEMENT_ICONS } from './achievement-visuals.js'
-import { rankArt } from './reward-art.js'
+import { rankIndex, rankMedallion, rankUrl } from './reward-art.js'
 
 const COMBO_IDLE_MS = 10 * 60000 // un combo resté 10 min sans coup s'éteint
 const TOAST_MS = 4500
@@ -89,6 +91,28 @@ export function createGame({ state, store, persister, journal = null, navigate }
     return pickCache.id
   }
 
+  // Défi « Nouvelle ouverture » : suggestion à mon niveau, jamais jouée avant ce jour-là et stable
+  // toute la journée, même après l'avoir jouée. Toute la sélection jouée : tirage dans le catalogue.
+  function newOpeningOf(day) {
+    const g = game || derive()
+    const playedBefore = new Set([...g.firstDay].filter(([, d]) => d < day).map(([id]) => id))
+    const suggestion = suggestedOpening({
+      selection: selection.filter(({ id }) => !playedBefore.has(id)),
+      band: eloToBand(state.settings.elo, state.settings.eloSource), progress: {}, repertoire: [], day,
+    })
+    return suggestion?.id ?? core.dailyPick(day, openings.filter((o) => !fullIndex.entries?.[o.id]?.alias), playedBefore)
+  }
+  // Titre et lien du défi d'un jour, ouverture du mercredi comprise.
+  function dailyLabel(day) {
+    const daily = dailyOf(day)
+    const openingId = daily.href ? null : newOpeningOf(day)
+    const opening = openingId ? nameOf(openingId) : ''
+    return {
+      title: tr(`rd.home.daily.${daily.id}`, { opening }), href: daily.href || (openingId ? `#/opening/${encodeURIComponent(openingId)}` : '#/library'),
+      openingId, xp: daily.xp, scene: daily.scene,
+    }
+  }
+
   // Multiplicateur d'XP d'une ouverture en ce moment : coffre « XP ×2 » actif, découverte du jour.
   // Avec une ligne : la même ligne rejouée le même jour rapporte 2 fois moins, puis 4 fois moins
   // (répéter en bloc apprend moins que revenir plus tard, spec V2 §3).
@@ -138,15 +162,15 @@ export function createGame({ state, store, persister, journal = null, navigate }
     append(core.newEvent('rush', { xp, data: { score, err: errors, ms } }))
     return { xp, record }
   }
-  function recordPuzzle({ id, result, errors, aided = false, cat }, save) {
+  function recordPuzzle({ id, result, errors, aided = false, cat, mode = null, theme = null }, save) {
     const xp = result === 'solved' ? (errors === 0 && !aided ? 10 : 3) : 0
-    const { saved } = append(core.newEvent('puzzle', { xp, data: { ref: id, result, errors, aided, cat } }), { save })
+    const { saved } = append(core.newEvent('puzzle', { xp, data: { ref: id, result, errors, aided, cat, mode, theme } }), { save })
     return { xp, saved }
   }
   function recordDrill({ ref, errors, aided }) {
     append(core.newEvent('drill', { xp: errors || aided ? 2 : 10, data: { ref, errors, aided } }))
   }
-  // Défis du jour : tirés et figés au 1er passage de la journée sur Aujourd'hui.
+  // Défis du jour : tirés et figés au 1er passage de la journée sur Accueil ou Défis.
   function ensureQuests(ctx) {
     const g = derive()
     if (g.today.questsGenerated) return g
@@ -163,6 +187,15 @@ export function createGame({ state, store, persister, journal = null, navigate }
     return reward
   }
 
+  function openDailyChest() {
+    const { daily } = derive().today
+    if (!daily?.chest.available) return null
+    const reward = core.dailyChestReward(daily.day)
+    sound.play('chest', { sounds: state.settings.sounds })
+    append(core.newEvent('dailyChest', { xp: reward.xp, data: { reward } }))
+    return reward
+  }
+
   // ---------- célébrations ----------
   function celebrate(before, after) {
     const sounds = state.settings.sounds
@@ -171,11 +204,15 @@ export function createGame({ state, store, persister, journal = null, navigate }
     for (const q of after.today.quests) {
       if (q.done && !doneBefore.has(q.id)) queue.push({ tone: 'quest', title: tr('game.questDone'), text: `${tr(`quest.${q.kind}`, { count: q.target, side: q.side ? tr(`side.${q.side}`) : '', opening: nameOf(q.openingId) ? `: ${nameOf(q.openingId)}` : '' })} · +${q.xp} XP` })
     }
+    const { daily } = after.today
+    if (daily?.done && !(before.today.daily?.done && before.today.daily.day === daily.day)) {
+      queue.push({ tone: 'quest', title: tr('rd.home.daily.done'), text: `${dailyLabel(daily.day).title} · +${daily.xp} XP`, href: '#/' })
+    }
     const tierBefore = new Map(before.achievements.map((a) => [a.id, a.tier]))
     for (const a of after.achievements) {
       if (a.tier > (tierBefore.get(a.id) || 0)) {
         const label = a.tiers.length > 1 ? ` (${tr(`progress.tier.${a.tier - 1}`)})` : ''
-        queue.push({ tone: 'trophy', title: tr('game.trophyUnlocked'), text: `${tr(`achievement.${a.id}.name`)}${label}`, href: '#/progress/trophies', icon: ACHIEVEMENT_ICONS[a.id] })
+        queue.push({ tone: 'trophy', title: tr('game.trophyUnlocked'), text: `${tr(`achievement.${a.id}.name`)}${label}`, href: '#/progress/trophies', icon: a.id })
       }
     }
     if (after.today.goalMet && !before.today.goalMet) queue.push({ tone: 'goal', title: tr('game.goalReached'), text: tr('game.todayXp', { xp: after.today.xp }) })
@@ -183,7 +220,7 @@ export function createGame({ state, store, persister, journal = null, navigate }
       queue.push({ tone: 'streak', title: tr('game.streak', { days: after.streak.current }), text: tr('game.streakTomorrow') })
     }
     if (after.today.chest.available && !before.today.chest.available) {
-      queue.push({ tone: 'chest', title: tr('game.chestReady'), text: tr('game.chestChallenges'), href: '#/' })
+      queue.push({ tone: 'chest', title: tr('game.chestReady'), text: tr('game.chestChallenges'), href: '#/progress/path' })
     }
     queue.forEach((t, i) => setTimeout(() => toast(t), i * 700))
     if (queue.some((t) => t.tone === 'trophy')) setTimeout(() => sound.play('achievement', { sounds }), 700)
@@ -199,9 +236,8 @@ export function createGame({ state, store, persister, journal = null, navigate }
     el.dataset.tone = tone
     if (href) el.href = href
     el.innerHTML = icon
-      ? `<span class="toast-symbol" aria-hidden="true"></span><span class="toast-copy"><b></b><small></small></span><span class="toast-sparkle" aria-hidden="true">✦</span>`
+      ? `<img class="toast-symbol" src="/art/objects/${icon}.webp" alt=""><span class="toast-copy"><b></b><small></small></span><span class="toast-sparkle" aria-hidden="true">✦</span>`
       : `<b></b><span></span>`
-    if (icon) el.querySelector('.toast-symbol').textContent = icon
     el.querySelector('b').textContent = title
     el.querySelector(icon ? 'small' : 'span').textContent = text
     host.append(el)
@@ -215,7 +251,7 @@ export function createGame({ state, store, persister, journal = null, navigate }
     sound.play('levelup', { sounds: state.settings.sounds })
     const titleChanged = core.titleOf(level.level - 1) !== level.title
     const titleKey = core.TITLES.filter(([min]) => min <= level.level).at(-1)[0]
-    el.querySelector('.levelup-medallion').src = `/art/rewards/rank-${rankArt(level.level)}.webp`
+    el.querySelector('.levelup-medallion').src = rankUrl(rankIndex(level.level))
     el.querySelector('.levelup-level').textContent = tr('today.level', { level: level.level })
     el.querySelector('.levelup-title').textContent = titleChanged ? tr('game.newTitle', { title: tr(`title.${titleKey}`) }) : tr(`title.${titleKey}`)
     el.querySelector('.levelup-next').textContent = level.nextTitle
@@ -246,6 +282,9 @@ export function createGame({ state, store, persister, journal = null, navigate }
     recordDrill,
     ensureQuests,
     openChest,
+    openDailyChest,
+    newOpeningOf,
+    dailyLabel,
     nameOf,
     meta,
     navigate,
@@ -349,6 +388,8 @@ export function renderChip(el, g, locale = 'fr') {
   if (!el) return
   const goalPct = Math.min(100, Math.round((g.today.xp / g.today.goal) * 100))
   el.innerHTML = `
+    ${rankMedallion(g.level.level, 'chip-rank')}
+    <b class="chip-num x-num" aria-hidden="true">${g.level.level}</b>
     <span class="chip-level">${t(locale, 'header.level', { level: g.level.level })}</span>
     <span class="chip-xp mono" aria-hidden="true">${g.level.into} / ${g.level.span} XP</span>
     <progress class="chip-bar" value="${g.level.into}" max="${g.level.span}" aria-hidden="true"></progress>

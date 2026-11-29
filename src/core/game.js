@@ -4,6 +4,7 @@
 // `activity` du store), rejoué dans l'ordre (at, id) : les mêmes événements donnent le même état, quel
 // que soit leur ordre d'arrivée. L'XP d'une ligne ou d'un Rush est figée dans son événement ; défis,
 // trophées et série se recalculent à chaque rejeu.
+import { DAILY_START, dailyCounts, dailyOf } from './daily.js'
 import { localDateStr, DAY, INTERVALS } from './srs.js'
 
 // ---------- hasard reproductible ----------
@@ -41,7 +42,7 @@ export function addDays (day, k) {
 // ---------- journal d'activité ----------
 // Événement : { id, at, day, kind, xp, data }, sous-ensemble du format du journal de la spec V2 (§5.1).
 // kind : 'line' (un passage de ligne terminé), 'rush', 'quests' (les défis du jour, figés à leur
-// tirage), 'chest' (coffre ouvert, récompense figée), 'history' (reprise de la progression antérieure).
+// tirage), 'chest' (coffre ouvert, récompense figée), 'dailyChest' (coffre du défi du jour), 'history' (reprise de la progression antérieure).
 export function newEvent (kind, { at = Date.now(), xp = 0, data = {} } = {}) {
   const id = globalThis.crypto?.randomUUID?.() ?? `${at.toString(36)}-${Math.random().toString(36).slice(2, 10)}`
   return { id, at, day: localDateStr(at), kind, xp, data }
@@ -216,7 +217,14 @@ export function questProgress (q, ds) {
 // ---------- coffre ----------
 // Ouvert quand les 3 défis du jour sont relevés. Récompense variable, fixée par le jour.
 export function chestReward (day) {
-  const rand = createRng(`chest:${day}`)
+  return drawChest(`chest:${day}`)
+}
+// Coffre du défi du jour : même table, graine propre.
+export function dailyChestReward (day) {
+  return drawChest(`chest:daily:${day}`)
+}
+function drawChest (seed) {
+  const rand = createRng(seed)
   const x = rand()
   if (x < 0.5) return { kind: 'xp', xp: 20 + Math.floor(rand() * 41) }
   if (x < 0.7) return { kind: 'freeze', xp: 0 }
@@ -343,6 +351,7 @@ export function deriveGame (events = [], { now = Date.now(), goal = DEFAULT_GOAL
   const questsByDay = new Map()
   const goalByDay = new Map() // objectif en vigueur au tirage des défis de ce jour
   const chestByDay = new Map()
+  const dailyChestByDay = new Map()
   const grants = new Map()
   const c = {
     lines: 0, flawless: 0, due: 0, fresh: 0, mates: 0, fast: 0, night: 0, early: 0, quests: 0, chests: 0,
@@ -364,7 +373,20 @@ export function deriveGame (events = [], { now = Date.now(), goal = DEFAULT_GOAL
     return m
   }
 
+  const applyReward = (e) => {
+    const reward = e.data?.reward
+    c.chests++
+    if (reward?.kind === 'freeze') grants.set(e.day, (grants.get(e.day) || 0) + 1)
+    if (reward?.kind === 'boost') boostUntil = Math.max(boostUntil, e.at + (reward.minutes || 15) * 60000)
+  }
+
   for (const e of sortEvents(events)) {
+    // Ouvert sur 2 appareils : le doublon du coffre du défi ne rapporte rien, XP comprise.
+    if (e.kind === 'dailyChest') {
+      if (dailyChestByDay.has(e.day)) continue
+      dailyChestByDay.set(e.day, e.data?.reward || null)
+      applyReward(e)
+    }
     const xp = e.xp || 0
     eventXp += xp
     if (e.kind === 'history') {
@@ -417,10 +439,7 @@ export function deriveGame (events = [], { now = Date.now(), goal = DEFAULT_GOAL
     } else if (e.kind === 'chest') {
       if (chestByDay.has(e.day)) continue
       chestByDay.set(e.day, e.data?.reward || null)
-      c.chests++
-      const reward = e.data?.reward
-      if (reward?.kind === 'freeze') grants.set(e.day, (grants.get(e.day) || 0) + 1)
-      if (reward?.kind === 'boost') boostUntil = Math.max(boostUntil, e.at + (reward.minutes || 15) * 60000)
+      applyReward(e)
     }
   }
 
@@ -441,6 +460,16 @@ export function deriveGame (events = [], { now = Date.now(), goal = DEFAULT_GOAL
     }
   }
 
+  // Défi du jour : rejoué comme les défis ci-dessus, son XP n'est jamais dans un événement.
+  const dailyByDay = dailyCounts(events)
+  for (const [day, count] of dailyByDay) {
+    const daily = dailyOf(day)
+    if (count < daily.target) continue
+    questXp += daily.xp
+    c.quests++
+    dayOf(day).questXp += daily.xp
+  }
+
   const activeDays = new Set(legacyDays)
   for (const [day, ds] of byDay) if (ds.lines || ds.rushes || ds.puzzles) activeDays.add(day)
   const streak = streakOf(activeDays, { today, grants })
@@ -455,6 +484,13 @@ export function deriveGame (events = [], { now = Date.now(), goal = DEFAULT_GOAL
 
   const todayStats = byDay.get(today) || emptyDay(today)
   const quests = questsOfDay(today)
+  const dailyState = () => {
+    const { id, target, xp, scene, href } = dailyOf(today)
+    const count = dailyByDay.get(today) || 0
+    const done = count >= target
+    const opened = dailyChestByDay.get(today) ?? null
+    return { day: today, id, target, xp, scene, href, progress: Math.min(count, target), done, chest: { opened, available: done && !dailyChestByDay.has(today) } }
+  }
   const todayXp = todayStats.xp + todayStats.questXp
   const history = []
   for (let k = 13; k >= 0; k--) {
@@ -478,6 +514,7 @@ export function deriveGame (events = [], { now = Date.now(), goal = DEFAULT_GOAL
         opened: chestByDay.get(today) ?? null,
         available: quests.length > 0 && quests.every((q) => q.done) && !chestByDay.has(today),
       },
+      daily: today >= DAILY_START ? dailyState() : null,
     },
     streak,
     boost: boostUntil > now ? { until: boostUntil } : null,

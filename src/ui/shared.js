@@ -21,7 +21,7 @@ export const BAND_ORDER = Object.keys(BAND_LABEL)
 
 export const FAMILY_LABEL = { classique: 'Classique', gambit: 'Gambit', exotique: 'Exotique' }
 
-export const DEFAULT_SETTINGS = { elo: 400, eloSource: 'chesscom', newPerDay: 10, sounds: true, dailyGoal: 60, locale: 'fr', autoNextPuzzle: false, autoNextOpening: false }
+export const DEFAULT_SETTINGS = { elo: 400, eloSource: 'chesscom', newPerDay: 10, sounds: true, coachVoices: true, dailyGoal: 60, locale: 'fr', autoNextPuzzle: false, autoNextOpening: false }
 export const ELO_SOURCE_LABEL = { chesscom: 'Chess.com', lichess: 'Lichess', fide: 'FIDE' }
 
 // ---------- petits formats ----------

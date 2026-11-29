@@ -61,6 +61,10 @@ export function openMusicAudio() {
   return ready()
 }
 
+// Coach voices share the context too, but never unlock it by themselves.
+export const isUnlocked = () => unlocked
+export const openVoiceAudio = () => ready()
+
 // Signature « Bois feutré » retenue après écoute sur iPhone : transitoire rond, passe-bas et chute
 // courte. Le compresseur partagé limite les crêtes si 2 événements se suivent rapidement.
 function woodNote (c, { freq, start = 0, duration = 0.09, gain = 0.12, slide = 0.72 }) {

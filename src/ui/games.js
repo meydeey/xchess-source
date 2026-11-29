@@ -6,6 +6,8 @@ import 'chessground/assets/chessground.cburnett.css'
 import { platform } from '../platform/index.js'
 import { analyzeGame, gameFingerprint, parsePgnGames, pgnPlayers, sideForPlayer, topGameDecisions } from '../core/pgn-games.js'
 import { escapeHtml } from './shared.js'
+import '../kit.css'
+import '../visual-progress.css'
 
 const playerOf = (event) => event.data?.side === 'white' ? event.data.white : event.data.black
 const importedOf = (events) => {
@@ -59,7 +61,6 @@ export async function mount(host, ctx) {
       <div class="games-page">
         <header class="games-top board-screen-top">
           <h1>${t('games.title')}</h1>
-          <a href="#/progress/path">${t('progress.path')}</a>
           ${ready.length ? `<span class="games-retained muted">${t('games.practiced', { count: solved.size, total: ready.length })}</span>` : ''}
         </header>
         <section class="games-practice" aria-label="${t('games.practice')}">
@@ -67,14 +68,14 @@ export async function mount(host, ctx) {
           <div class="games-board"></div>
         </section>
         <div class="games-tools">
-          <details class="card games-import" ${ready.length ? '' : 'open'}>
+          <details class="x-card games-import" ${ready.length ? '' : 'open'}>
             <summary>${t('games.import')}</summary>
             <p class="muted">${t('games.importHelp')}</p>
             <button type="button" class="games-file-trigger">${t('games.chooseFile')}</button><input class="games-file" type="file" accept=".pgn,text/plain,application/x-chess-pgn" hidden>
             <div class="games-picker" hidden></div>
           </details>
           <p class="games-status" role="status"></p>
-          <details class="card games-list">
+          <details class="x-card games-list">
             <summary>${t('games.library')}</summary>
             ${imports.length ? `<ul>${imports.map((e) => `<li><span><b>${escapeHtml(e.data.white || '?')} · ${escapeHtml(e.data.black || '?')}</b><small>${escapeHtml(e.data.date || '')} · ${escapeHtml(playerOf(e) || '')}</small></span><span>${done.has(e.data.gameId) ? t('games.analyzed') : t('games.waiting')}</span></li>`).join('')}</ul>` : `<p class="muted">${t('games.empty')}</p>`}
             ${imports.some((e) => !done.has(e.data.gameId)) ? `<button type="button" class="games-analyze">${t('games.resume')}</button>` : ''}

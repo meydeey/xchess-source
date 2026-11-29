@@ -1,0 +1,247 @@
+/* Training and session while a board is on screen: everything fits the visible height, the board takes
+   what the other blocks leave. Long texts and lists scroll inside their own panel, the page never does.
+   3 layouts: portrait (default), landscape, and short landscape (phone held sideways). */
+.app-work:has(> #view > .play-screen) {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--tabbar-h, 0px) - var(--tabbar-safe, 0px));
+  min-height: 0;
+}
+.app-work:has(> #view > .play-screen) > .app-topbar { flex: none; }
+#view:has(> .play-screen) {
+  container: play / size;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  padding-block: 4px 10px;
+  overflow: hidden;
+}
+
+#view > .play-screen { --gap: 8px; display: flex; flex: 1 1 0; flex-direction: column; gap: var(--gap); min-width: 0; min-height: 0; }
+#view > .play-screen :is(.stage, .session-body, .pane[data-pane='train']) { display: contents; }
+#view > .play-screen .drill-host { display: contents; }
+#view > .play-screen .drill-host > .drill-info { display: contents; }
+
+/* ---------- head ---------- */
+.play-screen :is(.train-top, .session-top) { order: -3; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0; padding: 0; min-width: 0; }
+.play-screen .train-heading { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
+.play-screen .train-opening { flex: 1 1 0; min-width: 0; }
+.play-screen .train-context { overflow: hidden; font-size: 1rem; line-height: 1.2; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.play-screen .train-context a { color: var(--ink); font-weight: 750; }
+.play-screen .train-runs { margin: 1px 0 0; font-size: .78rem; line-height: 1.2; }
+.play-back { display: none; flex: none; place-items: center; width: 44px; height: 44px; margin-inline: -10px 0; font-size: 1.7rem; }
+.play-back:hover { text-decoration: none; }
+.play-screen .train-top > .tabs { order: initial; display: flex; width: 100%; }
+#view > .play-screen .tabs button { flex: 1 1 auto; min-height: 44px; padding: 6px 8px; white-space: nowrap; }
+.play-screen .session-top { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.play-screen .session-meta { justify-content: flex-end; gap: 2px 8px; }
+
+/* ---------- coach ---------- */
+#view > .play-screen .coach-panel { order: -1; flex: none; }
+.play-screen .explain-eval { font-family: inherit; }
+#view > .play-screen .coach-bubble { max-height: var(--bubble-max, 132px); overflow-y: auto; font-size: .88rem; line-height: 1.28; }
+.play-screen .coach-bubble::before { display: none; }
+.play-screen .coach-bubble .feedback { margin: 0; padding: 0; border: 0; background: none; font-size: inherit; min-height: 0; }
+/* The opponent's move and the prompt stay announced; the explanation takes their place on screen. */
+.play-screen .coach-bubble:has(.explain-card:not([hidden])) .feedback[data-tone='neutral'] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.play-screen .coach-bubble .explain-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 0; border: 0; background: none; font-size: inherit; line-height: inherit; }
+.play-screen .explain-card > * { grid-column: 1 / -1; }
+/* Continue takes the place of the streak, so that the bubble keeps its width. */
+#view > .play-screen .coach-panel { position: relative; }
+#view > .play-screen .coach-bubble { position: static; }
+.play-screen .coach-panel:has(.explain-continue:not([hidden])) .coach-streak { min-width: 88px; visibility: hidden; }
+.play-screen .explain-card .explain-continue { position: absolute; top: calc(50% - 22px); right: 8px; width: 88px; min-height: 44px; padding: 2px 6px; border-radius: 10px; font-size: .82rem; }
+.play-screen .explain-continue kbd { display: none; }
+
+/* ---------- board ---------- */
+#view > .play-screen .board-col { container: board / size; display: flex; flex: 1 1 0; flex-direction: column; align-items: center; gap: 4px; min-width: 0; min-height: 0; }
+#view > .play-screen .board-col > :is(.board-frame, .board-foot) { flex: none; width: min(100cqw, 100cqh - 32px); min-width: 0; }
+#view > .play-screen .board-foot { gap: 8px; height: 28px; min-height: 0; font-size: .8rem; white-space: nowrap; overflow: hidden; }
+.play-screen .board-foot .step { color: var(--muted); font-size: .8rem; }
+.play-screen .board-foot .line-name { min-width: 0; }
+#view > .play-screen .board-foot .variant-runs { flex: 0 1 auto; min-width: 0; overflow: hidden; font-size: .8rem; text-overflow: ellipsis; }
+
+/* ---------- controls and options ---------- */
+#view > .play-screen :is(.training-actions, .session-actions) {
+  position: static;
+  order: 4;
+  display: grid;
+  flex: none;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+#view > .play-screen :is(.training-actions, .session-actions) button { min-width: 0; min-height: 50px; padding: 4px 8px; font-size: .96rem; line-height: 1.15; border-radius: 13px; }
+#view > .play-screen .actions .primary { font-weight: 750; }
+.play-screen .play-options { order: 5; display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; min-height: 44px; }
+.session-screen .play-options { min-height: 28px; }
+.play-screen .play-options:not(:has(button:not([hidden]), label:not([hidden]), .hud)) { display: none; }
+.play-screen .train-options { display: flex; align-items: center; gap: 8px; min-width: 0; margin-inline-start: auto; }
+.train-auto-next { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: .85rem; cursor: pointer; }
+.train-auto-next input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+#view > .play-screen .btn-continue-stockfish { min-height: 44px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--raise); font-size: .85rem; line-height: 1.15; cursor: pointer; }
+.play-screen .hud { font-size: .8rem; }
+.play-screen .scope { order: -2; flex: none; min-height: 44px; margin: 0; }
+
+/* ---------- secondary blocks ---------- */
+.play-screen .drill-host .line-head { display: none; }
+#view > .play-screen .drill-host .sheet { order: 3; display: flex; flex: none; gap: 10px; height: 26px; min-height: 0; max-height: none; margin: 0; padding: 0; border: 0; overflow: auto hidden; scrollbar-width: none; }
+#view > .play-screen .drill-host .sheet li { display: flex; flex: none; gap: 4px; padding: 0; border: 0; }
+.play-screen .train-progress { display: none; order: 6; flex: none; gap: 3px; min-width: 0; }
+.play-screen .counts { font-size: .78rem; }
+.side-variations { display: none; min-height: 0; }
+.side-variations h3 { margin: 0 0 6px; font-size: .95rem; }
+.side-variations ul { min-height: 0; margin: 0; padding: 0; overflow-y: auto; border-radius: 12px; background: var(--surface); list-style: none; }
+.side-variations li + li { border-top: 1px solid var(--line); }
+.side-variations button { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 5px 12px; border: 0; background: none; font-size: .85rem; line-height: 1.25; text-align: start; cursor: pointer; }
+.side-variations button:hover { background: var(--nav-hover); }
+.side-variations button[aria-current] { background: var(--raise); box-shadow: inset 3px 0 var(--accent); }
+.side-variations button:focus-visible, .play-back:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.side-variations small { color: var(--muted); font-size: .78rem; white-space: nowrap; }
+
+/* ---------- Explore and Variations tabs ---------- */
+#view > .play-screen .pane[data-pane='explore'] { display: flex; flex: 1 1 0; flex-direction: column; align-items: stretch; gap: var(--gap); min-height: 0; }
+#view > .play-screen .pane[data-pane='explore'] .drill-info { display: grid; flex: none; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; gap: 6px; max-height: 46cqh; overflow-y: auto; }
+#view > .play-screen .pane[data-pane='explore'] .feedback { margin: 0; padding: 6px 10px; font-size: .85rem; line-height: 1.25; }
+#view > .play-screen .pane[data-pane='explore'] .choices { display: flex; gap: 6px; margin: 0; overflow-x: auto; }
+#view > .play-screen .pane[data-pane='explore'] .choice { flex: none; min-height: 44px; }
+#view > .play-screen .pane[data-pane='explore'] .sheet { display: flex; gap: 10px; height: 44px; max-height: none; overflow: auto hidden; }
+#view > .play-screen .pane[data-pane='explore'] .sheet li { display: flex; flex: none; align-items: center; }
+#view > .play-screen .pane[data-pane='explore'] .sheet .mv { min-width: 44px; min-height: 44px; }
+#view > .play-screen .pane[data-pane='explore'] .actions { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 6px; margin: 0; position: sticky; bottom: 0; padding-top: 4px; background: var(--ground); }
+#view > .play-screen .pane[data-pane='explore'] .actions button { min-width: 0; min-height: 44px; padding: 4px 6px; font-size: .82rem; line-height: 1.15; }
+#view > .play-screen .pane[data-pane='lines'] { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+#view > .play-screen .pane[hidden] { display: none; }
+
+@media (max-width: 860px) {
+  .app-work:has(> #view > .play-screen) { --tabbar-safe: env(safe-area-inset-bottom); }
+  #view:has(> .play-screen) { padding-bottom: 8px; }
+}
+@media (max-width: 600px) {
+  #view > .play-screen { --gap: 6px; --bubble-max: 92px; }
+  #view > .play-screen .coach-panel { grid-template-columns: 54px minmax(0, 1fr) auto; gap: 8px; padding: 4px 8px 4px 4px; }
+  .play-screen .coach-bubble { padding: 5px 9px; }
+  .play-screen .coach-title { font-size: .94rem; }
+  .play-screen .coach-bubble { font-size: .84rem; }
+  #view > .play-screen .drill-host .sheet, .play-screen .board-foot .line-name { display: none; }
+  .play-screen .board-foot .step { flex: 1; }
+  #view > .play-screen .pane[data-pane='explore'] .actions { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+  #view > .play-screen .board-col > .board-foot { width: 100cqw; }
+  .play-screen .session-difficulty { display: none; }
+}
+/* Tablet in portrait: title and tabs share a row, with room for the counts. */
+@media (min-width: 601px) and (min-height: 900px) and (orientation: portrait) {
+  .play-screen .train-top { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; }
+  .play-screen .train-top > .tabs { width: auto; }
+  .play-screen .train-progress { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; }
+  #view > .play-screen .coach-panel { grid-template-columns: 92px minmax(0, 1fr) auto; }
+}
+/* Small phones: the navigation gives its room to the board, the screen keeps its own way back. */
+@media (max-width: 600px) and (max-height: 700px) {
+  .play-back { display: grid; }
+  body:has(.play-screen) #nav { display: none; }
+  .app-work:has(> #view > .play-screen) { --tabbar-h: 0px; }
+  .app-work:has(> #view > .play-screen) > .app-topbar { display: contents; }
+  .app-work:has(> #view > .play-screen) > .app-topbar > :not(#game-toasts) { display: none; }
+  #view:has(> .play-screen) { padding-top: calc(4px + var(--safe-top)); }
+  #view > .play-screen { --gap: 4px; --bubble-max: 76px; }
+  .play-screen .coach-meta { display: none; }
+  .play-screen .board-foot .eval { display: none; }
+  #view > .play-screen .pane[data-pane='explore'] .sheet { display: none; }
+  #view > .play-screen :is(.training-actions, .session-actions) button { min-height: 44px; }
+  .play-screen .play-options .hud-xp { display: none; }
+  #view > .play-screen .board-foot { gap: 6px; }
+  #view > .play-screen .board-foot :is(.step, .variant-runs) { font-size: .72rem; }
+  .play-screen .board-foot .phase-badge { padding-inline: 6px; font-size: 10px; letter-spacing: 0; }
+}
+
+/* ---------- landscape: board on the left, everything else beside it ---------- */
+@media (orientation: landscape) and (min-width: 700px) and (min-height: 541px) {
+  #view:has(> .play-screen) { padding-inline: 22px max(22px, env(safe-area-inset-right)); }
+  #view > .play-screen {
+    --gap: 12px;
+    --bubble-max: 220px;
+    --side: clamp(288px, 30cqw, 460px);
+    --under: 94px;
+    display: grid;
+    grid-template: 'board head' auto 'board side' minmax(0, 1fr) 'controls side' auto / min(100cqh - var(--under), 100cqw - var(--side) - 22px) minmax(0, 1fr);
+    gap: var(--gap) 22px;
+    justify-content: center;
+  }
+  #view > .play-screen :is(.train-top, .session-top) { grid-area: head; }
+  .play-screen .session-top { grid-template-columns: minmax(0, 1fr); }
+  .play-screen .session-meta { justify-content: flex-start; }
+  #view > .play-screen .board-col { container: none; grid-area: board; justify-content: flex-start; }
+  #view > .play-screen .board-col > :is(.board-frame, .board-foot) { width: 100%; }
+  #view > .play-screen :is(.training-actions, .session-actions) { grid-area: controls; align-self: end; }
+  #view > .play-screen .drill-host > .drill-info { grid-area: side; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden auto; }
+  #view > .play-screen .coach-panel { grid-template-columns: clamp(84px, 9cqw, 124px) minmax(0, 1fr); padding: 10px 12px; }
+  .play-screen .coach-portrait { grid-row: 1 / 3; }
+  .play-screen .coach-streak { grid-column: 2; grid-template-columns: 1fr repeat(3, 10px); align-items: center; }
+  .play-screen .coach-streak span { grid-column: 1; justify-self: start; max-width: none; }
+  .play-screen .coach-title { font-size: 1.1rem; }
+  .play-screen .coach-panel:has(.explain-continue:not([hidden])) .coach-streak { min-height: 44px; }
+  .play-screen .explain-card .explain-continue { top: auto; right: 12px; bottom: 8px; width: auto; padding-inline: 16px; }
+  .play-screen .drill-host .line-head { display: flex; order: 2; }
+  .play-screen .drill-host .line-head h2 { margin: 0; font-size: .9rem; }
+  .play-screen .play-options { order: 1; }
+  .play-screen .train-progress { display: grid; order: 4; }
+  .side-variations { order: 5; display: flex; flex: 1 1 130px; flex-direction: column; min-height: 130px; }
+  #view > .play-screen .drill-host .sheet { order: 3; height: auto; min-height: 26px; flex-wrap: wrap; gap: 2px 12px; max-height: 80px; overflow: hidden auto; }
+  #view > .play-screen .pane[data-pane='explore'] { display: contents; }
+  #view > .play-screen .pane[data-pane='explore'] .drill-info { grid-area: side; grid-auto-rows: max-content; max-height: none; align-content: start; }
+  #view > .play-screen .pane[data-pane='explore'] .choices { flex-wrap: wrap; }
+  #view > .play-screen .pane[data-pane='explore'] .sheet { flex-wrap: wrap; height: auto; max-height: 160px; overflow: hidden auto; }
+  #view > .play-screen .pane[data-pane='explore'] .actions { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+  #view > .play-screen[data-tab='explore'] { --under: 32px; }
+  #view > .play-screen[data-tab='lines'] { display: flex; flex-direction: column; }
+}
+@media (orientation: landscape) and (min-width: 700px) and (min-height: 541px) and (max-height: 720px) {
+  #view > .play-screen { --gap: 8px; --bubble-max: 130px; }
+  #view > .play-screen .coach-panel { grid-template-columns: 78px minmax(0, 1fr); padding: 6px 10px; }
+  .side-variations { flex-basis: 0; }
+}
+
+/* ---------- phone held sideways: the controls join the side column ---------- */
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 540px) {
+  .play-back { display: grid; }
+  .play-screen .session-difficulty, .play-screen .board-foot :is(.line-name, .eval) { display: none; }
+  .play-screen .board-foot .step { flex: 1; }
+  .app-work:has(> #view > .play-screen) > .app-topbar { display: contents; }
+  .app-work:has(> #view > .play-screen) > .app-topbar > :not(#game-toasts) { display: none; }
+  #view:has(> .play-screen) { padding-top: calc(6px + var(--safe-top)); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+  #view > .play-screen {
+    --gap: 6px;
+    --bubble-max: 108px;
+    display: grid;
+    grid-template: 'board head' auto 'board side' minmax(0, 1fr) 'board controls' auto / min(100cqh - 32px, 100cqw - 290px) minmax(0, 1fr);
+    gap: var(--gap) 14px;
+  }
+  #view > .play-screen :is(.train-top, .session-top) { grid-area: head; gap: 4px; }
+  #view > .play-screen .board-col { container: none; grid-area: board; justify-content: flex-start; }
+  #view > .play-screen .board-col > :is(.board-frame, .board-foot) { width: 100%; }
+  #view > .play-screen :is(.training-actions, .session-actions) { grid-area: controls; }
+  #view > .play-screen :is(.training-actions, .session-actions) button { min-height: 46px; font-size: .88rem; }
+  #view > .play-screen .drill-host > .drill-info { grid-area: side; display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow: hidden auto; }
+  #view > .play-screen .coach-panel { grid-template-columns: 58px minmax(0, 1fr) auto; padding: 4px 8px 4px 4px; }
+  #view > .play-screen .drill-host .sheet { order: 6; }
+  #view > .play-screen .pane[data-pane='explore'] { display: contents; }
+  #view > .play-screen .pane[data-pane='explore'] .drill-info { grid-area: side; grid-auto-rows: max-content; max-height: none; }
+  #view > .play-screen .pane[data-pane='explore'] .actions { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+  #view > .play-screen[data-tab='lines'] { display: flex; flex-direction: column; }
+}
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 860px) and (max-height: 540px) {
+  body:has(.play-screen) #nav { display: none; }
+  .app-work:has(> #view > .play-screen) { --tabbar-h: 0px; --tabbar-safe: 0px; }
+}

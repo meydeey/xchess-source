@@ -1,431 +1,374 @@
-// Bibliothèque : le catalogue et les ouvertures personnelles en onglets, avec un tableau condensé
-// (spec V2, L0 point 9) : 1 rangée = 1 ligne, colonnes alignées, en-têtes cliquables pour trier, camp
-// en contrôle segmenté. Le catalogue complet (3 815 entrées) reste fluide grâce à la liste virtualisée
-// de shared.js : seules les rangées visibles sont dans le DOM.
+// Openings: today's suggestion, my list (the repertoire, 1 heart), then 1 question to find an opening.
+// The full catalogue stays reachable by search, and by the "More filters" panel for every other criterion.
 import { selection, openings, stats, catalogMeta, canonicalOpeningId, categoryForOpening } from '../data.js'
 import { OPENING_CATEGORIES, OPENING_GUIDES } from '../core/opening-practice.js'
+import { buildIndex, filterOpenings, reviewState, sortOpenings, SITUATIONS, STYLES } from '../core/opening-search.js'
 import { practiceStats } from '../core/stats.js'
-import { statusOf, localDateStr, DAY } from '../core/srs.js'
-import {
-  bandStatsFor,
-  normalizeText,
-  debounce,
-  createVirtualList,
-  getCachedLines,
-  difficultyOf,
-  escapeHtml,
-  ELO_SOURCE_LABEL,
-  practiceRunsLabel,
-} from './shared.js'
+import { bandStatsFor, debounce, getCachedLines, difficultyOf, escapeHtml, BAND_ORDER, ELO_SOURCE_LABEL, movesText, normalizeText } from './shared.js'
+import { bar, bindHearts, heartButton, miniBoard } from './kit.js'
 import { difficultyBadge } from './reward-art.js'
+import { statusOf } from '../core/srs.js'
+import { openingsRedesignMessages } from '../i18n-redesign-openings.js'
 import '../visual-library.css'
+import '../opening-complexity.css'
 
-const ROW_HEIGHT = 44
-// Téléphone : rangée sur 2 lignes (nom, puis difficulté, progression, score), hauteur fixe elle aussi
-// pour la liste virtuelle. Même seuil que la mise en page mobile de src/style.css.
-const ROW_HEIGHT_MOBILE = 64
-const MOBILE_QUERY = '(max-width: 640px)'
-const TABS = ['selection', 'catalog', 'repertoire', 'favorites']
-const selectionEntries = selection.map((opening) => ({ ...opening, tier: 'selection' }))
-const catalogEntries = openings.map((opening) => ({ ...opening, tier: 'catalog' }))
-const entriesById = new Map([...catalogEntries, ...selectionEntries].map((opening) => [opening.id, opening]))
-const defaultSort = (tab, guide) => ({ id: tab === 'favorites' ? 'runs' : guide === 'classics' ? 'classics' : 'score', dir: -1 })
-const GUIDE_ART = { classics: 'mixed', attack: 'attack', solidBlack: 'defense' }
-// Colonnes triables : `dir` = sens du 1er clic ; un 2e clic inverse.
-const COLUMNS = [
-  { id: 'name', label: 'Ouverture', dir: 1 },
-  { id: 'eco', label: 'ECO', dir: 1 },
-  { id: 'side', label: 'Camp', dir: 1 },
-  { id: 'category', label: 'Catégorie', dir: 1 },
-  { id: 'difficulty', label: 'Difficulté', dir: 1, title: 'Learning load' },
-  { id: 'score', label: 'Score', dir: -1, title: 'Score prudent dans ma tranche', extra: { id: 'games', label: 'Parties', dir: -1 } },
-  { id: 'progress', label: 'Progression', dir: -1, title: 'Lignes maîtrisées sur le total' },
-  { id: 'due', label: 'Échéance', dir: 1, title: 'Prochaine révision (répertoire)' },
-]
+const FIRST = 6
+const PAGE = 60
+const LISTS = ['selection', 'catalog', 'repertoire', 'favorites']
+const FAMILIES = ['classique', 'gambit', 'exotique']
+// First direction of each sort; the reverse button flips it.
+const SORTS = { level: 1, classics: 1, name: 1, eco: 1, score: -1, games: -1, difficulty: 1, progress: -1, due: 1, runs: -1, success: -1 }
+const PIECES = { white: 'white king', e4: 'black pawn', d4: 'black knight' }
+const index = buildIndex({ selection, openings, canonicalId: canonicalOpeningId })
+const byId = new Map(index.map((o) => [o.id, o]))
 
-// Échéance d'une ouverture : « aujourd'hui » si une ligne est due ou neuve (dans mon répertoire),
-// sinon la plus proche échéance en jours calendaires ; null hors répertoire et sans progression.
-export function dueOf(lines, progress, inRepertoire, now = Date.now()) {
-  const played = lines.filter((l) => progress[l.id])
-  if (!inRepertoire && !played.length) return null
-  if (inRepertoire && played.length < lines.length) return { rank: 0, label: "aujourd'hui" }
-  if (!played.length) return null
-  const next = Math.min(...played.map((l) => progress[l.id].due))
-  const days = Math.round((new Date(localDateStr(next)) - new Date(localDateStr(now))) / DAY)
-  if (days <= 0) return { rank: 0, label: "aujourd'hui" }
-  return { rank: days, label: days === 1 ? 'demain' : `dans ${days} j` }
-}
-
-function escapeAttr(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+export const describe = (id, t) => openingsRedesignMessages.en[`rd.openings.desc.${id}`] ? t(`rd.openings.desc.${id}`) : ''
+// Share of games won, between 0 and 1. The full catalogue only has a beginner score: null there.
+export function winRate(opening, band) {
+  const rec = opening.tier === 'selection' ? bandStatsFor(stats, opening.id, 'selection', band) : null
+  return rec?.games ? (opening.side === 'black' ? rec.black : rec.white) / rec.games : null
 }
 
 export async function mount(host, ctx) {
   const { params, state, band, navigate, saveSettings, setActions, t, recommendation } = ctx
-  const entryName = (entry) => state.settings.locale === 'fr' ? entry.name : entry.lichessName || entry.name
-  const formatPercent = (value) => value == null ? '-' : new Intl.NumberFormat(state.settings.locale, { style: 'percent', maximumFractionDigits: 0 }).format(value)
-  const formatGames = (value) => value == null ? '-' : new Intl.NumberFormat(state.settings.locale, { notation: 'compact', maximumFractionDigits: 1 }).format(value)
-  const dueLabel = (due) => !due ? null : due.rank === 0 ? t('library.today') :
-    due.rank === 1 ? t('library.tomorrow') : t('library.inDays', { days: due.rank })
-  const suggestion = recommendation()
-  const number = new Intl.NumberFormat(state.settings.locale)
-  const practiceById = new Map(Object.entries(state.progress).map(([id, lines]) => [id, practiceStats(lines)]))
-  const favorites = [...practiceById.keys()].filter((id) => practiceById.get(id).runs > 0).map((id) => entriesById.get(id)).filter(Boolean)
-  const categoryCache = new Map()
-  function categoryOf(entry) {
-    if (!categoryCache.has(entry.id)) categoryCache.set(entry.id, categoryForOpening(entry))
-    return categoryCache.get(entry.id)
+  const tr = (key, values) => t(`rd.openings.${key}`, values)
+  const locale = state.settings.locale
+  const number = new Intl.NumberFormat(locale)
+  const percent = (value) => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(value)
+  const nameOf = (o) => locale === 'fr' ? o.name : o.lichessName || o.name
+  const now = Date.now()
+  const practice = new Map(Object.entries(state.progress).map(([id, lines]) => [id, practiceStats(lines)]))
+  const played = () => [...practice.keys()].filter((id) => practice.get(id).runs > 0 && byId.has(id))
+  const categories = new Map()
+  function categoryOf(o) {
+    if (!categories.has(o.id)) categories.set(o.id, categoryForOpening(o))
+    return categories.get(o.id)
   }
+
+  const routeList = LISTS.includes(params.tab) ? params.tab : null
+  const defaultSort = (list) => list === 'favorites' ? 'runs' : 'level'
+  const initial = () => ({
+    list: 'selection', situation: 'white', style: 'all', q: '', side: 'all', family: 'all', category: 'all',
+    difficulty: 'all', sort: 'level', dir: 1, shown: FIRST,
+  })
   const saved = history.state?.library
-  let tab = saved?.tab ?? (TABS.includes(params.tab) ? params.tab : 'selection')
-  let side = saved?.side ?? 'all'
-  let category = saved?.category ?? 'all'
-  let guide = saved ? saved.guide ?? null : tab === 'selection' && !params.q ? 'classics' : null
-  let difficulty = saved?.difficulty ?? 'all'
-  let sort = saved?.sort ?? defaultSort(tab, guide)
-  const tabCounts = { selection: selection.length, catalog: openings.length, repertoire: state.repertoire.length, favorites: favorites.length }
+  const f = { ...initial(), ...(routeList ? { list: routeList, situation: null, sort: defaultSort(routeList), dir: SORTS[defaultSort(routeList)], shown: PAGE } : {}), ...saved?.filters }
+  if (!saved && params.q) { f.q = params.q; f.list = 'catalog' } // #/library/catalog/B12: a square of the Atlas
+  if (f.q) { f.situation = saved ? f.situation : null; f.shown = Math.max(f.shown, PAGE) }
+
+  const options = (items, current) => items.map(([value, label]) => `<option value="${value}"${value === current ? ' selected' : ''}>${escapeHtml(label)}</option>`).join('')
+  const listLabel = (id) => id === 'repertoire' ? tr('mine') : t(id === 'favorites' ? 'library.favorites' : `library.tab.${id}`)
+  const sortLabel = (id) => ({
+    name: () => t('library.opening'), eco: () => 'ECO', score: () => 'Score', games: () => t('library.games'),
+    difficulty: () => t('library.difficulty'), progress: () => t('library.progress'),
+  })[id]?.() ?? tr(`sort.${id}`)
+  const suggestion = recommendation()
+  const pick = suggestion && byId.get(suggestion.id)
+
   host.innerHTML = `
-    <div class="lib-page">
-      <h1 class="lib-page-title">${t('nav.library')}</h1>
-      ${suggestion ? `<a class="lib-recommendation" href="#/train/${encodeURIComponent(suggestion.id)}" hidden>
-        <img src="/art/opening.webp" alt="" width="150" height="100" />
-        <span class="lib-recommendation-copy">
-          <small>${t('opening.recommended')} · ${t(`side.${suggestion.side}`)}</small>
-          <strong>${escapeHtml(entryName(suggestion))}</strong>
-        </span>
-        <span class="lib-recommendation-arrow" aria-hidden="true">›</span>
-      </a>` : ''}
-      <section class="lib-guide" aria-labelledby="lib-guide-title">
-        <h2 id="lib-guide-title">${t('library.chooseStyle')}</h2>
-        <div class="lib-guide-choices">
-          ${Object.keys(OPENING_GUIDES).map((id) => `<button type="button" data-guide="${id}" aria-pressed="false">
-            <img src="/art/skill-${GUIDE_ART[id]}.webp" width="36" height="36" alt="">
-            ${t(`library.guide.${id}`)}
-          </button>`).join('')}
+    <div class="ol x-stack" data-hue="blue">
+      <h1 class="x-visually-hidden">${t('nav.library')}</h1>
+      ${pick ? pickHtml(pick) : ''}
+      <section class="ol-mine" aria-labelledby="ol-mine-title"></section>
+      <section class="ol-find" aria-labelledby="ol-find-title">
+        <h2 class="x-title" id="ol-find-title">${tr('find')}</h2>
+        <div class="ol-sit" role="group" aria-labelledby="ol-find-title">
+          ${Object.keys(SITUATIONS).map((id) => `<button type="button" data-situation="${id}"><span class="cg-wrap ol-piece" aria-hidden="true"><piece class="${PIECES[id]}"></piece></span><span>${tr(`sit.${id}`)}</span><small>${tr(`hint.${id}`)}</small></button>`).join('')}
         </div>
-      </section>
-      <div class="lib-top">
-        <div class="tabs lib-tabs" role="tablist" aria-label="${t('library.catalogue')}">
-          ${TABS.map((id) => `<button type="button" role="tab" data-tab="${id}" aria-selected="false">${t(id === 'favorites' ? 'library.favorites' : `library.tab.${id}`)} (${number.format(tabCounts[id])})</button>`).join('')}
+        <div class="ol-filters">
+          ${STYLES.map((id) => `<button type="button" class="ol-chip" data-style="${id}">${tr(`style.${id}`)}</button>`).join('')}
+          <input type="search" class="ol-search" placeholder="${tr('search', { n: number.format(openings.length) })}" aria-label="${t('library.searchLabel')}" autocomplete="off" spellcheck="false">
         </div>
-        <details class="lib-rating-control">
-          <summary>${t('library.myRating', { elo: state.settings.elo, source: ELO_SOURCE_LABEL[state.settings.eloSource], band: t(`band.${band}`) })}</summary>
-          <form class="lib-rating-form">
-            <label>${t('settings.elo')}<input class="lib-elo" type="number" min="0" max="3000" step="1" value="${state.settings.elo}" required></label>
-            <label>${t('settings.source')}<select class="lib-source">${Object.entries(ELO_SOURCE_LABEL).map(([key, label]) => `<option value="${key}" ${key === state.settings.eloSource ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
-            <button type="submit" class="primary">${t('library.applyRating')}</button>
-          </form>
-        </details>
-      </div>
-      <div class="lib-categories seg" role="group" aria-label="${t('opening.category')}">
-        ${['all', ...OPENING_CATEGORIES].map((key) => `<button type="button" data-category="${key}" aria-pressed="${category === key}">${t(key === 'all' ? 'library.all' : `opening.category.${key}`)}</button>`).join('')}
-      </div>
-      <div class="lib-tools">
-        <input type="search" class="lib-search" placeholder="${t('library.searchShort')}" aria-label="${t('library.searchLabel')}" />
-        <details class="lib-more"><summary>${t('library.filters')}</summary>
-          <div class="lib-more-body">
-            <div class="lib-difficulty" role="group" aria-label="${t('library.difficultyHint')}">
-              <span>${t('library.difficulty')}</span>
-              ${['all', 1, 2, 3, 4, 5].map((value) => `<button type="button" data-difficulty="${value}" aria-pressed="${String(value) === difficulty}">${value === 'all' ? t('library.all') : value}</button>`).join('')}
-            </div>
-            <div class="seg f-side" role="radiogroup" aria-label="${t('library.side')}">
-              <button type="button" role="radio" data-side="all" aria-checked="${side === 'all'}">${t('library.all')}</button>
-              <button type="button" role="radio" data-side="white" aria-checked="${side === 'white'}">${t('side.white')}</button>
-              <button type="button" role="radio" data-side="black" aria-checked="${side === 'black'}">${t('side.black')}</button>
-            </div>
-            <select class="f-family" aria-label="${t('library.family')}"><option value="all">${t('library.allFamilies')}</option>${['classique', 'gambit', 'exotique'].map((key) => `<option value="${key}">${t(`family.${key}`)}</option>`).join('')}</select>
+        <details class="ol-more">
+          <summary><span>${tr('more')}</span></summary>
+          <div class="ol-panel">
+            <label>${tr('list')}<select data-filter="list">${options(LISTS.map((id) => [id, listLabel(id)]), f.list)}</select></label>
+            <label>${tr('sort')}<select data-filter="sort">${options(Object.keys(SORTS).map((id) => [id, sortLabel(id)]), f.sort)}</select></label>
+            <label>${t('library.difficulty')}<select data-filter="difficulty">${options([['all', t('library.allDifficulties')], ...[1, 2, 3, 4, 5].map((n) => [String(n), `${t(`opening.difficulty.${n}`)} (${n}/5)`])], f.difficulty)}</select></label>
+            <label>${t('library.family')}<select data-filter="family">${options([['all', t('library.allFamilies')], ...FAMILIES.map((id) => [id, t(`family.${id}`)])], f.family)}</select></label>
+            <label>${t('library.side')}<select data-filter="side">${options([['all', t('library.all')], ['white', t('side.white')], ['black', t('side.black')]], f.side)}</select></label>
+            <label>${t('library.category')}<select data-filter="category">${options([['all', t('library.all')], ...OPENING_CATEGORIES.map((id) => [id, t(`opening.category.${id}`)])], f.category)}</select></label>
+            <button type="button" class="x-btn" data-reverse>${tr('reverse')}</button>
+            <form class="ol-rating">
+              <p>${t('library.myRating', { elo: state.settings.elo, source: ELO_SOURCE_LABEL[state.settings.eloSource], band: t(`band.${band}`) })}</p>
+              <label>${t('settings.elo')}<input name="elo" type="number" min="0" max="3000" step="1" value="${state.settings.elo}" required></label>
+              <label>${t('settings.source')}<select name="source">${options(Object.entries(ELO_SOURCE_LABEL), state.settings.eloSource)}</select></label>
+              <button type="submit" class="x-btn">${t('library.applyRating')}</button>
+            </form>
           </div>
         </details>
-        <p class="lib-count"></p>
-      </div>
-      <div class="empty lib-empty" hidden>
-        <p role="status"></p>
-        <a class="cta" href="#/library/selection" hidden>${t('library.tab.selection')}</a>
-      </div>
-      <div class="lib-table">
-        <div class="lib-head">
-          ${COLUMNS.map((c) => `
-            <span class="lib-cell lib-col-${c.id}">
-              <span${c.id === 'score' || c.id === 'progress' ? ' class="lib-catalog-sort"' : ''}>
-                <button type="button" class="lib-sort" data-sort="${c.id}"${c.title ? ` title="${t(`library.${c.id}Hint`)}"` : ''}>${c.id === 'eco' ? 'ECO' : c.id === 'score' ? 'Score' : c.id === 'name' ? t('library.opening') : t(`library.${c.id}`)}</button>${c.extra ? ` · <button type="button" class="lib-sort" data-sort="${c.extra.id}">${t('library.games')}</button>` : ''}
-              </span>
-              ${c.id === 'score' ? `<button type="button" class="lib-sort lib-personal-sort" data-sort="runs">${t('stats.runs')}</button>` : ''}
-              ${c.id === 'progress' ? `<button type="button" class="lib-sort lib-personal-sort" data-sort="success">${t('practice.cleanRate')}</button>` : ''}
-            </span>`).join('')}
+        <div class="ol-summary"><p role="status"></p><button type="button" class="x-link" data-clear>${tr('clear')}</button></div>
+        <div class="ol-grid"></div>
+        <div class="ol-pager">
+          <button type="button" class="x-btn" data-more></button>
+          <button type="button" class="x-btn" data-less>${tr('seeLess')}</button>
         </div>
-        <div class="lib-list vlist"></div>
-      </div>
+      </section>
     </div>
   `
-  const recommendationEl = host.querySelector('.lib-recommendation')
-  const searchEl = host.querySelector('.lib-search')
-  const sideButtons = [...host.querySelectorAll('.f-side button')]
-  const familyEl = host.querySelector('.f-family')
-  const diffButtons = [...host.querySelectorAll('[data-difficulty]')]
-  const categoryButtons = [...host.querySelectorAll('[data-category]')]
-  const guideButtons = [...host.querySelectorAll('[data-guide]')]
-  const countEl = host.querySelector('.lib-count')
-  const emptyEl = host.querySelector('.lib-empty')
-  const emptyMessage = emptyEl.querySelector('p')
-  const emptyRepertoireLink = emptyEl.querySelector('a')
-  const tableEl = host.querySelector('.lib-table')
-  const listHost = host.querySelector('.lib-list')
-  const sortButtons = [...host.querySelectorAll('.lib-sort')]
-  const filtersEl = host.querySelector('.lib-more')
+  const $ = (selector) => host.querySelector(selector)
+  const mineEl = $('.ol-mine')
+  const grid = $('.ol-grid')
+  const search = $('.ol-search')
+  const details = $('.ol-more')
+  const status = $('.ol-summary p')
+  const clearButton = $('[data-clear]')
+  const more = $('[data-more]')
+  const less = $('[data-less]')
 
-  let visible = []
-  // id -> { total, masteredCount, pct, difficulty, due } | null, une fois l'arbre chargé.
-  const metaCache = new Map()
-
-  function entriesForTab() {
-    if (tab === 'selection') return guide ? OPENING_GUIDES[guide].map((id) => entriesById.get(id)).filter(Boolean) : selectionEntries
-    if (tab === 'favorites') return favorites
-    if (tab === 'repertoire') {
-      return state.repertoire.map((id) => entriesById.get(id)).filter(Boolean)
-    }
-    return catalogEntries
+  function href(id) { return `#/opening/${encodeURIComponent(id)}` }
+  function text(o) { return describe(o.id, t) || `${t(`side.${o.side}`)} · ${movesText(o.moves)}` }
+  function pickHtml(o) {
+    const rate = winRate(o, band)
+    return `<section class="ol-pick">
+      ${miniBoard(o.moves, o.side)}
+      <div class="ol-pick-copy">
+        <small>${tr(o.side === 'black' ? 'todayBlack' : 'todayWhite')}</small>
+        <h2>${escapeHtml(nameOf(o))}</h2>
+        <p>${escapeHtml(text(o))}</p>
+        ${rate == null ? '' : `<p class="x-note">${tr('wins', { n: number.format(Math.round(rate * 100)) })}</p>`}
+      </div>
+      <div class="ol-pick-actions"><a class="x-btn x-btn-primary" data-open href="${href(o.id)}">${tr('try')}</a>${heartButton(o.id, ctx, nameOf(o))}</div>
+    </section>`
   }
 
-  function matchesSearch(entry, q) {
-    if (!q) return true
-    const hay = normalizeText(`${entry.name} ${entry.lichessName ?? ''} ${entry.eco ?? ''} ${entry.moves.join(' ')}`)
-    return hay.includes(q)
-  }
-  function matchesFilters(entry) {
-    if (category !== 'all' && categoryOf(entry) !== category) return false
-    if (side !== 'all' && entry.side !== side) return false
-    if (familyEl.value !== 'all' && entry.family !== familyEl.value) return false
-    return true
-  }
-  // Valeur de tri : les entrées sans valeur finissent toujours en bas, quel que soit le sens.
-  function sortValue(entry) {
-    const meta = metaCache.get(entry.id)
-    const bs = bandStatsFor(stats, entry.id, entry.tier, band)
-    switch (sort.id) {
-      case 'name': return normalizeText(entryName(entry))
-      case 'eco': return entry.eco ?? null
-      case 'side': return entry.side
-      case 'category': return t(`opening.category.${categoryOf(entry)}`)
-      case 'classics': return -OPENING_GUIDES.classics.indexOf(entry.id)
-      case 'runs': return practiceById.get(canonicalOpeningId(entry.id))?.runs ?? 0
-      case 'success': return practiceById.get(canonicalOpeningId(entry.id))?.successRate ?? null
-      case 'difficulty': return meta?.difficulty ?? null
-      case 'games': return bs?.games ?? null
-      case 'progress': return meta ? meta.pct : null
-      case 'due': return meta?.due?.rank ?? null
-      default: return bs?.scoreLow ?? null
-    }
-  }
-  function compare(a, b) {
-    const va = sortValue(a)
-    const vb = sortValue(b)
-    if (va == null || vb == null) return (va == null) - (vb == null)
-    if (va < vb) return -sort.dir
-    if (va > vb) return sort.dir
-    if (sort.id === 'success') return practiceById.get(b.id).runs - practiceById.get(a.id).runs
-    return 0
-  }
-
-  function recompute() {
-    const q = normalizeText(searchEl.value.trim())
-    if (recommendationEl) recommendationEl.hidden = tab !== 'selection' || Boolean(q) || category !== 'all' || (guide !== null && guide !== 'classics')
-    filtersEl.dataset.active = String(difficulty !== 'all' || side !== 'all' || familyEl.value !== 'all')
-    const entries = entriesForTab()
-    const matches = entries.filter((e) => matchesSearch(e, q) && matchesFilters(e))
-    visible = (difficulty === 'all' ? matches : matches.filter((e) => String(metaCache.get(e.id)?.difficulty) === difficulty)).sort(compare)
-    countEl.textContent = tab === 'catalog'
-      ? t('library.countOf', { count: visible.length, total: openings.length })
-      : t('library.count', { count: visible.length })
-    const empty = !visible.length && (difficulty === 'all' || matches.every((e) => metaCache.has(e.id)))
-    const emptyRepertoire = tab === 'repertoire' && !entries.length
-    const emptyFavorites = tab === 'favorites' && !entries.length
-    emptyEl.hidden = !empty
-    tableEl.hidden = empty
-    emptyMessage.textContent = empty ? t(emptyRepertoire ? 'library.emptyRepertoire' : emptyFavorites ? 'library.emptyFavorites' : 'library.noResults') : ''
-    emptyRepertoireLink.hidden = !(emptyRepertoire || emptyFavorites)
-    const activeCell = sortButtons.find((b) => b.dataset.sort === sort.id)?.closest('.lib-cell')
-    for (const b of sortButtons) {
-      const active = b.dataset.sort === sort.id
-      b.dataset.active = String(active)
-      b.dataset.dir = active ? (sort.dir > 0 ? 'asc' : 'desc') : ''
-      const cell = b.closest('.lib-cell')
-      cell.setAttribute('aria-sort', cell === activeCell ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none')
-    }
-    listHost.style.maxHeight = `${visible.length * rowHeight()}px`
-    vlist.setCount(visible.length)
-  }
-  const recomputeDebounced = debounce(recompute, 120)
-
-  function renderRow(i) {
-    const e = visible[i]
-    const bs = bandStatsFor(stats, e.id, e.tier, band)
-    const meta = metaCache.get(e.id)
-    const categoryLabel = t(`opening.category.${categoryOf(e)}`)
-    const personal = tab === 'favorites' ? practiceById.get(canonicalOpeningId(e.id)) : null
-    const score = bs ? `${formatPercent(bs.scoreLow)}<small> · ${formatGames(bs.games)}</small>` : '<span class="lib-muted">-</span>'
-    const progress = meta
-      ? `<span class="lib-pbar" aria-hidden="true"><i style="width:${Math.round(meta.pct * 100)}%"></i></span><span class="lib-num">${meta.masteredCount}/${meta.total}</span>`
-      : '<span class="lib-muted">-</span>'
-    return `
-      <button type="button" class="lib-row" data-id="${e.id}" title="${escapeAttr(entryName(e))}">
-        <span class="lib-cell lib-col-name">
-          <span class="lib-opening-name">${escapeHtml(entryName(e))}</span>
-          <small class="lib-mobile-category">${categoryLabel}</small>
-        </span>
-        <span class="lib-cell lib-col-eco">${e.eco ?? '-'}</span>
-        <span class="lib-cell lib-col-side">${t(`side.${e.side}`)}</span>
-        <span class="lib-cell lib-col-category">${categoryLabel}</span>
-        <span class="lib-cell lib-col-difficulty">${meta?.difficulty ? difficultyBadge(meta.difficulty, t) : '<span class="lib-muted">-</span>'}</span>
-        <span class="lib-cell lib-col-score">
-          ${personal ? `<span aria-label="${practiceRunsLabel(t, number, personal.runs)}">${number.format(personal.runs)}</span>` : score}
-        </span>
-        <span class="lib-cell lib-col-progress">
-          ${personal ? personal.successRate == null ? '<span class="lib-muted">-</span>'
-            : `<span class="lib-num" title="${t('stats.practiceAccuracy', { rate: formatPercent(personal.successRate), clean: number.format(personal.flawless), measured: number.format(personal.measuredRuns) })}" aria-label="${t('practice.accuracy', { rate: formatPercent(personal.successRate) })}">${formatPercent(personal.successRate)}</span>`
-            : progress}
-        </span>
-        <span class="lib-cell lib-col-due">${dueLabel(meta?.due) ?? '<span class="lib-muted">-</span>'}</span>
-      </button>
+  // ---------- my openings ----------
+  // Lines load on demand: they discard progress left by an older tree of the same opening.
+  const mineLines = new Map()
+  const stateOf = (id) => reviewState(state.progress[id], now, mineLines.get(id))
+  function renderMine() {
+    const rank = { due: 0, fresh: 1, ok: 2 }
+    const mine = sortOpenings(state.repertoire.map((id) => byId.get(id)).filter(Boolean), (o) => rank[stateOf(o.id)])
+    mineEl.innerHTML = `
+      <div class="x-head"><h2 class="x-title" id="ol-mine-title">${tr('mine')}</h2>${mine.length ? `<span class="x-note">${tr('mineCount', { n: number.format(mine.length) })}</span>` : ''}</div>
+      ${mine.length ? `<ul class="ol-mine-list">${mine.map((o) => {
+        const review = stateOf(o.id)
+        return `<li><a data-open href="${href(o.id)}">${miniBoard(o.moves, o.side)}<span><b>${escapeHtml(nameOf(o))}</b><small data-state="${review}">${tr(review)}</small></span></a></li>`
+      }).join('')}</ul>` : `<p class="ol-invite">${tr('mineEmpty')}</p>`}
     `
   }
 
-  const mobileMq = window.matchMedia(MOBILE_QUERY)
-  const rowHeight = () => (mobileMq.matches ? ROW_HEIGHT_MOBILE : ROW_HEIGHT)
-  listHost.style.setProperty('--row-h', `${rowHeight()}px`)
-  const vlist = createVirtualList(listHost, { rowHeight: rowHeight(), count: 0, renderRow })
-  function onViewportChange() {
-    listHost.style.setProperty('--row-h', `${rowHeight()}px`)
-    listHost.style.maxHeight = `${visible.length * rowHeight()}px`
-    vlist.setRowHeight(rowHeight())
+  // ---------- results ----------
+  // Difficulty and progress come from the tree. Never played catalogue entries read the embedded index.
+  const meta = new Map()
+  function metaOf(o) {
+    if (meta.has(o.id)) return meta.get(o.id)
+    const indexed = o.tier === 'catalog' && !state.progress[o.id] ? catalogMeta(o.id) : null
+    return indexed ? { total: indexed.lines, mastered: 0, difficulty: indexed.difficulty } : null
   }
-  mobileMq.addEventListener('change', onViewportChange)
-  listHost.addEventListener('click', (ev) => {
-    const row = ev.target.closest('.lib-row')
-    if (!row) return
-    // Restore the exact list from the history entry that precedes this opening.
-    history.replaceState({ library: {
-      tab, side, category, guide, difficulty, sort, q: searchEl.value, family: familyEl.value, filtersOpen: filtersEl.open,
-    } }, '')
-    navigate(`#/opening/${row.dataset.id}`, { fromLibrary: true })
-  })
+  const dueAt = (o) => {
+    const dates = Object.values(state.progress[o.id] || {}).map((p) => p.due).filter(Number.isFinite)
+    return dates.length ? Math.min(...dates) : null
+  }
+  const levelOf = (o) => o.provisionalLevel ? Math.abs(BAND_ORDER.indexOf(o.provisionalLevel) - BAND_ORDER.indexOf(band)) : null
+  const score = (o) => bandStatsFor(stats, o.id, o.tier, band)
+  const VALUES = {
+    level: levelOf,
+    classics: (o) => { const i = OPENING_GUIDES.classics.indexOf(o.id); return i < 0 ? null : i },
+    name: (o) => normalizeText(nameOf(o)),
+    eco: (o) => o.eco ?? null,
+    score: (o) => score(o)?.scoreLow ?? null,
+    games: (o) => score(o)?.games ?? null,
+    difficulty: (o) => metaOf(o)?.difficulty ?? null,
+    progress: (o) => { const m = metaOf(o); return m?.total ? m.mastered / m.total : null },
+    due: dueAt,
+    runs: (o) => practice.get(o.id)?.runs ?? 0,
+    success: (o) => practice.get(o.id)?.successRate ?? null,
+  }
+  function results() {
+    const ids = f.list === 'repertoire' ? state.repertoire : f.list === 'favorites' ? played() : null
+    const found = filterOpenings(index, {
+      ...f, ids, tier: f.list === 'selection' ? 'selection' : null,
+      difficultyOf: (o) => metaOf(o)?.difficulty, categoryOf,
+    })
+    const tie = f.sort === 'success'
+      ? (a, b) => (practice.get(b.id)?.runs ?? 0) - (practice.get(a.id)?.runs ?? 0)
+      : (a, b) => (score(b)?.scoreLow ?? 0) - (score(a)?.scoreLow ?? 0)
+    return sortOpenings(found, VALUES[f.sort], f.dir, tie)
+  }
+  function metaLine(o) {
+    const runs = practice.get(o.id)
+    if (f.list === 'favorites' || f.sort === 'runs' || f.sort === 'success') {
+      const count = runs?.runs ?? 0
+      const label = t(count === 1 ? 'practice.oneRun' : 'practice.runCount', { count: number.format(count) })
+      return runs?.successRate == null ? label : `${label}, ${t('practice.accuracy', { rate: percent(runs.successRate) })}`
+    }
+    if (f.sort === 'due') {
+      const at = dueAt(o)
+      if (at != null) return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(at)
+    }
+    const rate = winRate(o, band)
+    const parts = o.tier === 'selection'
+      ? [t(`band.${o.provisionalLevel}`), rate == null ? null : tr('winRate', { rate: percent(rate) })]
+      : [o.eco, score(o) ? tr('score', { rate: percent(score(o).score) }) : null]
+    if (f.sort === 'games' && score(o)) parts.push(`${t('library.games')} : ${number.format(score(o).games)}`)
+    if (f.sort === 'eco' && o.tier === 'selection') parts.unshift(o.eco)
+    return parts.filter(Boolean).join(', ')
+  }
+  function card(o) {
+    const m = metaOf(o)
+    const showDifficulty = m?.difficulty && (m.difficulty <= 2 || f.difficulty !== 'all' || f.sort === 'difficulty')
+    const showProgress = m?.total && (m.mastered || f.sort === 'progress')
+    return `<article class="ol-card">
+      ${miniBoard(o.moves, o.side)}
+      <div class="ol-card-copy">
+        <h3><a data-open href="${href(o.id)}">${escapeHtml(nameOf(o))}</a></h3>
+        <p>${escapeHtml(text(o))}</p>
+        <p class="ol-meta">${escapeHtml(metaLine(o))}${showDifficulty ? ` ${difficultyBadge(m.difficulty, t)}` : ''}</p>
+        ${showProgress ? `<p class="ol-progress">${bar(100 * m.mastered / m.total, { hue: 'green' })}<span>${m.mastered}/${m.total}</span></p>` : ''}
+      </div>
+      ${heartButton(o.id, ctx, nameOf(o))}
+    </article>`
+  }
+  const isDefault = () => { const d = initial(); return Object.keys(d).every((key) => ['situation', 'style', 'shown'].includes(key) || d[key] === f[key]) }
+  function renderControls() {
+    for (const b of host.querySelectorAll('[data-situation]')) b.setAttribute('aria-pressed', String(b.dataset.situation === f.situation))
+    for (const b of host.querySelectorAll('[data-style]')) b.setAttribute('aria-pressed', String(b.dataset.style === f.style))
+    for (const s of host.querySelectorAll('[data-filter]')) s.value = f[s.dataset.filter]
+    details.dataset.active = String(['side', 'family', 'category', 'difficulty'].some((key) => f[key] !== 'all') || f.list !== 'selection' && !f.q)
+  }
+  function renderResults() {
+    const list = results()
+    const shown = list.slice(0, f.shown)
+    const left = list.length - shown.length
+    const empty = f.list === 'repertoire' && !state.repertoire.length ? tr('mineEmpty')
+      : f.list === 'favorites' && !played().length ? t('library.emptyFavorites') : t('library.noResults')
+    grid.innerHTML = list.length ? shown.map(card).join('') : ''
+    const plain = isDefault()
+    status.textContent = list.length ? `${f.list === 'selection' ? '' : `${listLabel(f.list)}. `}${tr('results', { n: number.format(list.length) })}` : empty
+    status.classList.toggle('x-visually-hidden', plain && list.length > 0)
+    clearButton.hidden = plain && list.length > 0
+    more.hidden = left <= 0
+    more.textContent = f.shown === FIRST && list.length <= PAGE ? tr('seeAll', { n: number.format(list.length) }) : tr('seeMore', { n: number.format(Math.min(left, PAGE)) })
+    less.hidden = shown.length <= FIRST
+  }
+  function update({ reset = true } = {}) {
+    if (reset) f.shown = isDefault() ? FIRST : PAGE
+    renderControls()
+    renderResults()
+    prefetch()
+  }
 
-  // Remplit metaCache pour les entrées de l'onglet courant (difficulté, progression, échéance), puis
-  // retrie : ces colonnes viennent de l'arbre, chargé à la demande. Une ouverture du catalogue complet
-  // jamais jouée se lit dans l'index embarqué (ADR-0006), sans télécharger ses 3 815 arbres.
   let destroyed = false
-  async function prefetchMeta() {
-    const now = Date.now()
-    for (const o of entriesForTab()) {
-      if (destroyed) return
-      if (metaCache.has(o.id)) continue
-      const openingId = canonicalOpeningId(o.id)
-      const indexed = o.tier === 'catalog' && !state.progress[openingId] && !state.repertoire.includes(openingId) && catalogMeta(o.id)
-      if (indexed) {
-        metaCache.set(o.id, { total: indexed.lines, masteredCount: 0, pct: 0, difficulty: indexed.difficulty, due: null })
-        continue
+  let fetching = false
+  async function loadMeta(o) {
+    const { lines, header } = await getCachedLines(o)
+    const progress = state.progress[o.id] || {}
+    meta.set(o.id, lines.length
+      ? { total: lines.length, mastered: lines.filter((l) => statusOf(progress, l.id) === 'mastered').length, difficulty: difficultyOf(header) }
+      : null)
+    return lines
+  }
+  // Trees needed by the current list only: the selection, what is in my list, what was played.
+  async function prefetch() {
+    if (fetching) return
+    fetching = true
+    const wanted = () => index.filter((o) => !meta.has(o.id) && (o.tier === 'selection' || (state.progress[o.id] && f.list !== 'selection')))
+    let changed = false
+    for (let batch = wanted(); batch.length && !destroyed; batch = wanted()) {
+      for (const o of batch) {
+        if (destroyed) return
+        await loadMeta(o)
+        changed = true
       }
-      const { lines, header } = await getCachedLines(o)
-      if (!lines.length) { metaCache.set(o.id, null); continue }
-      const p = state.progress[openingId] || {}
-      const masteredCount = lines.filter((l) => statusOf(p, l.id) === 'mastered').length
-      metaCache.set(o.id, {
-        total: lines.length,
-        masteredCount,
-        pct: masteredCount / lines.length,
-        difficulty: difficultyOf(header),
-        due: dueOf(lines, p, state.repertoire.includes(openingId), now),
-      })
     }
-    if (!destroyed) recompute()
+    fetching = false
+    if (changed && !destroyed && host.isConnected && !host.contains(document.activeElement?.closest('.ol-grid'))) renderResults()
+  }
+  async function loadMine() {
+    for (const id of state.repertoire) {
+      if (destroyed) return
+      const o = byId.get(id)
+      if (o && state.progress[id] && !mineLines.has(id)) mineLines.set(id, await loadMeta(o))
+    }
+    if (!destroyed && host.isConnected && mineLines.size) renderMine()
   }
 
-  function switchTab(next) {
-    if (next !== tab) {
-      if (next !== 'selection') guide = null
-      if (next === 'favorites' || tab === 'favorites' || sort.id === 'classics' || guide === 'classics') sort = defaultSort(next, guide)
+  // ---------- interactions ----------
+  const scroller = document.getElementById('view')
+  function remember() {
+    history.replaceState({ ...history.state, library: { filters: { ...f }, open: details.open, top: [scroller?.scrollTop ?? 0, window.scrollY] } }, '')
+  }
+  host.addEventListener('click', (event) => {
+    const button = event.target.closest('button')
+    const link = event.target.closest('[data-open]')
+    if (link && event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) {
+      event.preventDefault()
+      remember()
+      navigate(link.getAttribute('href'), { fromLibrary: true })
+    } else if (button?.dataset.situation) {
+      f.situation = f.situation === button.dataset.situation ? null : button.dataset.situation
+      update()
+    } else if (button?.dataset.style) {
+      f.style = button.dataset.style
+      update()
+    } else if (button && button === more) {
+      const before = f.shown
+      f.shown = before === FIRST ? PAGE : before + PAGE
+      renderResults()
+      grid.children[before]?.querySelector('a')?.focus({ preventScroll: true })
+    } else if (button && button === less) {
+      f.shown = FIRST
+      renderResults()
+      $('#ol-find-title').scrollIntoView({ block: 'start' })
+      grid.querySelector('a')?.focus({ preventScroll: true })
+    } else if (button && button === clearButton) {
+      Object.assign(f, initial())
+      search.value = ''
+      update()
+      search.focus({ preventScroll: true })
+    } else if (button && 'reverse' in button.dataset) {
+      f.dir = -f.dir
+      update()
     }
-    tab = next
-    if (tab !== 'selection') guide = null
-    for (const button of guideButtons) button.setAttribute('aria-pressed', String(button.dataset.guide === guide))
-    tableEl.dataset.personal = String(tab === 'favorites')
-    host.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)))
-    // Le catalogue complet n'a pas de famille : un filtre resté actif afficherait une liste vide.
-    familyEl.hidden = tab === 'catalog' || tab === 'favorites'
-    if (familyEl.hidden) familyEl.value = 'all'
-    recompute()
-    prefetchMeta()
-  }
-  host.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
-    if (b.dataset.tab === 'selection' && tab !== 'selection') guide = 'classics'
-    switchTab(b.dataset.tab)
-  }))
-  for (const b of sideButtons) {
-    b.addEventListener('click', () => {
-      side = b.dataset.side
-      sideButtons.forEach((x) => x.setAttribute('aria-checked', String(x === b)))
-      recompute()
-    })
-  }
-  for (const b of diffButtons) {
-    b.addEventListener('click', () => {
-      difficulty = b.dataset.difficulty
-      diffButtons.forEach((button) => button.setAttribute('aria-pressed', String(button === b)))
-      recompute()
-    })
-  }
-  for (const b of categoryButtons) {
-    b.addEventListener('click', () => {
-      category = b.dataset.category
-      categoryButtons.forEach((button) => button.setAttribute('aria-pressed', String(button === b)))
-      recompute()
-    })
-  }
-  for (const b of guideButtons) {
-    b.addEventListener('click', () => {
-      guide = guide === b.dataset.guide ? null : b.dataset.guide
-      searchEl.value = ''
-      familyEl.value = 'all'
-      category = side = difficulty = 'all'
-      filtersEl.open = false
-      categoryButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.category === 'all')))
-      sideButtons.forEach((button) => button.setAttribute('aria-checked', String(button.dataset.side === 'all')))
-      diffButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.difficulty === 'all')))
-      sort = defaultSort('selection', guide)
-      switchTab('selection')
-    })
-  }
-  for (const b of sortButtons) {
-    b.addEventListener('click', () => {
-      const id = b.dataset.sort
-      const column = COLUMNS.find((c) => c.id === id) ?? COLUMNS.find((c) => c.extra?.id === id)?.extra
-      sort = sort.id === id ? { id, dir: -sort.dir } : { id, dir: column?.dir ?? -1 }
-      recompute()
-    })
-  }
-  familyEl.addEventListener('change', recompute)
-  host.querySelector('.lib-rating-form').addEventListener('submit', async (event) => {
+  })
+  host.addEventListener('change', (event) => {
+    const key = event.target.dataset?.filter
+    if (!key) return
+    f[key] = event.target.value
+    if (key === 'list') {
+      f.situation = null
+      f.sort = defaultSort(f.list)
+    }
+    if (key === 'list' || key === 'sort') f.dir = SORTS[f.sort]
+    update()
+  })
+  // A search covers the whole catalogue: situation and style are lifted, then refine it on demand.
+  const runSearch = debounce(() => {
+    if (destroyed) return
+    const before = f.q
+    f.q = search.value.trim()
+    if (f.q && !before) Object.assign(f, { situation: null, style: 'all', list: f.list === 'selection' ? 'catalog' : f.list })
+    if (!f.q && before && f.list === 'catalog') Object.assign(f, { situation: 'white', list: 'selection' })
+    update()
+  }, 120)
+  search.addEventListener('input', runSearch)
+  $('.ol-rating').addEventListener('submit', async (event) => {
     event.preventDefault()
-    const elo = Number(host.querySelector('.lib-elo').value)
+    const form = event.currentTarget
+    const elo = Number(form.elements.elo.value)
     if (!Number.isInteger(elo) || elo < 0 || elo > 3000) return
-    await saveSettings({ elo, eloSource: host.querySelector('.lib-source').value })
-    navigate(`#/library/${tab}`)
+    remember()
+    if (await saveSettings({ elo, eloSource: form.elements.source.value }) && !destroyed) navigate(location.hash)
   })
-  searchEl.addEventListener('input', () => {
-    if (searchEl.value.trim() && tab === 'selection') switchTab('catalog')
-    recomputeDebounced()
-  })
+  const unbindHearts = bindHearts(host, ctx, () => { renderMine(); loadMine() })
 
-  setActions({ search: () => searchEl.focus() })
-  searchEl.value = saved?.q ?? params.q ?? '' // #/library/catalog/B12 : une case de l'Atlas
-  familyEl.value = saved?.family ?? 'all'
-  filtersEl.open = saved?.filtersOpen ?? false
-  switchTab(tab)
+  search.value = f.q
+  details.open = saved?.open ?? false
+  setActions({ search: () => { search.focus(); search.scrollIntoView({ block: 'center' }) } })
+  renderMine()
+  update({ reset: !saved && !routeList })
+  loadMine()
+  if (saved?.top) requestAnimationFrame(() => {
+    if (destroyed) return
+    if (scroller) scroller.scrollTop = saved.top[0]
+    window.scrollTo(0, saved.top[1])
+  })
 
   return {
     destroy() {
       destroyed = true
-      vlist.destroy()
-      mobileMq.removeEventListener('change', onViewportChange)
+      unbindHearts()
     },
   }
 }

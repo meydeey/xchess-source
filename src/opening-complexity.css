@@ -1,29 +1,14 @@
-.opening-difficulty {
-  display: grid;
-  gap: 5px;
-  width: fit-content;
-  max-width: 100%;
-  margin: 14px 0;
-  padding: 9px 13px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
-}
-
-.opening-difficulty-label { color: var(--muted); font-size: .8125rem; }
-.opening-difficulty-value { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-[data-difficulty="1"] { --difficulty-color: #79e881; }
-[data-difficulty="2"] { --difficulty-color: #68c9ff; }
-[data-difficulty="3"] { --difficulty-color: #e497ff; }
-[data-difficulty="4"] { --difficulty-color: #ff976f; }
-[data-difficulty="5"] { --difficulty-color: #b7fdff; }
+[data-difficulty="1"] { --difficulty-color: #7fdcb8; }
+[data-difficulty="2"] { --difficulty-color: #8fb8ff; }
+[data-difficulty="3"] { --difficulty-color: #b3a0ff; }
+[data-difficulty="4"] { --difficulty-color: #ff9f90; }
+[data-difficulty="5"] { --difficulty-color: #f0b545; }
 
 .difficulty-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 6px 2px 3px;
-  border: 1px solid color-mix(in srgb, var(--difficulty-color) 26%, var(--line));
+  padding: 2px 7px 2px 3px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--difficulty-color) 10%, var(--surface));
   color: var(--difficulty-color);
@@ -33,35 +18,3 @@
   white-space: nowrap;
 }
 .difficulty-icon { width: 22px; height: 22px; object-fit: contain; }
-
-.wdl-section:has(.opening-rating-control) {
-  max-width: 38rem;
-  margin-top: 24px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-}
-
-.opening-rating-control { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 14px; }
-.opening-rating-control label { font-weight: 650; }
-.opening-rating-control select {
-  height: 44px;
-  max-width: 100%;
-  padding: 5px 28px 5px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  appearance: none;
-  background:
-    linear-gradient(45deg, transparent 49%, var(--muted) 51%) right 14px center / 5px 5px no-repeat,
-    linear-gradient(135deg, var(--muted) 49%, transparent 51%) right 9px center / 5px 5px no-repeat
-    var(--raise);
-  color: var(--ink);
-  font: inherit;
-  font-size: 1rem;
-}
-.opening-rating-control select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.opening-rating-result { display: grid; gap: 7px; margin-top: 11px; }
-
-@media (max-width: 480px) {
-  .opening-rating-control { display: grid; }
-  .opening-rating-control select { width: 100%; }
-}

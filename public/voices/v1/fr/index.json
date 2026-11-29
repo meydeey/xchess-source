@@ -1,0 +1,276 @@
+{
+  "version": 1,
+  "locale": "fr",
+  "clips": {
+    "lina/intro-1": {
+      "file": "lina/intro-1.mp3",
+      "text": "On se fait une variante ?",
+      "durationMs": 1158,
+      "bytes": 6237
+    },
+    "lina/streak-3a": {
+      "file": "lina/streak-3a.mp3",
+      "text": "Bien vu, tu prends le rythme.",
+      "durationMs": 1956,
+      "bytes": 10197
+    },
+    "lina/streak-3b": {
+      "file": "lina/streak-3b.mp3",
+      "text": "Continue comme ça !",
+      "durationMs": 1178,
+      "bytes": 6357
+    },
+    "lina/streak-7a": {
+      "file": "lina/streak-7a.mp3",
+      "text": "Tu es une machine !",
+      "durationMs": 1628,
+      "bytes": 8517
+    },
+    "lina/streak-7b": {
+      "file": "lina/streak-7b.mp3",
+      "text": "Là, tu déroules !",
+      "durationMs": 1660,
+      "bytes": 8757
+    },
+    "lina/clean-1": {
+      "file": "lina/clean-1.mp3",
+      "text": "Bien joué, du début à la fin.",
+      "durationMs": 2181,
+      "bytes": 11277
+    },
+    "lina/clean-2": {
+      "file": "lina/clean-2.mp3",
+      "text": "Quelle belle ligne, jouée de mémoire !",
+      "durationMs": 2667,
+      "bytes": 13797
+    },
+    "lina/setback-1": {
+      "file": "lina/setback-1.mp3",
+      "text": "Prends ton temps, je suis là.",
+      "durationMs": 2412,
+      "bytes": 12477
+    },
+    "lina/recovery-1": {
+      "file": "lina/recovery-1.mp3",
+      "text": "Voilà, tu as retrouvé le fil.",
+      "durationMs": 2004,
+      "bytes": 10437
+    },
+    "volt/intro-1": {
+      "file": "volt/intro-1.mp3",
+      "text": "Allez, on prend l’initiative ?",
+      "durationMs": 1608,
+      "bytes": 8517
+    },
+    "volt/streak-3a": {
+      "file": "volt/streak-3a.mp3",
+      "text": "Hop, ça s’enchaîne !",
+      "durationMs": 1180,
+      "bytes": 6357
+    },
+    "volt/streak-3b": {
+      "file": "volt/streak-3b.mp3",
+      "text": "Garde ce rythme !",
+      "durationMs": 1258,
+      "bytes": 6717
+    },
+    "volt/streak-7a": {
+      "file": "volt/streak-7a.mp3",
+      "text": "Wow, on ne t’arrête plus !",
+      "durationMs": 1909,
+      "bytes": 9957
+    },
+    "volt/streak-7b": {
+      "file": "volt/streak-7b.mp3",
+      "text": "Je cligne des yeux et tu joues déjà le suivant !",
+      "durationMs": 2854,
+      "bytes": 14757
+    },
+    "volt/clean-1": {
+      "file": "volt/clean-1.mp3",
+      "text": "Quelle course, et tout de mémoire !",
+      "durationMs": 2507,
+      "bytes": 12957
+    },
+    "volt/clean-2": {
+      "file": "volt/clean-2.mp3",
+      "text": "La variante entière, sans une rature !",
+      "durationMs": 3086,
+      "bytes": 15837
+    },
+    "volt/setback-1": {
+      "file": "volt/setback-1.mp3",
+      "text": "Minute, regarde la case d’arrivée.",
+      "durationMs": 2128,
+      "bytes": 11037
+    },
+    "volt/recovery-1": {
+      "file": "volt/recovery-1.mp3",
+      "text": "Voilà, tu as rallumé l’étincelle !",
+      "durationMs": 2363,
+      "bytes": 12237
+    },
+    "basalte/intro-1": {
+      "file": "basalte/intro-1.mp3",
+      "text": "Regarde bien ton camp avant de jouer.",
+      "durationMs": 2245,
+      "bytes": 11637
+    },
+    "basalte/streak-3a": {
+      "file": "basalte/streak-3a.mp3",
+      "text": "Solide, coup après coup.",
+      "durationMs": 1790,
+      "bytes": 9357
+    },
+    "basalte/streak-3b": {
+      "file": "basalte/streak-3b.mp3",
+      "text": "Ça tient bien, continue.",
+      "durationMs": 1569,
+      "bytes": 8277
+    },
+    "basalte/streak-7a": {
+      "file": "basalte/streak-7a.mp3",
+      "text": "Une vraie forteresse, bravo.",
+      "durationMs": 2313,
+      "bytes": 11997
+    },
+    "basalte/streak-7b": {
+      "file": "basalte/streak-7b.mp3",
+      "text": "Tu tiens la ligne comme un roc.",
+      "durationMs": 1717,
+      "bytes": 8997
+    },
+    "basalte/clean-1": {
+      "file": "basalte/clean-1.mp3",
+      "text": "Toute la variante en mémoire, bien joué.",
+      "durationMs": 2177,
+      "bytes": 11277
+    },
+    "basalte/clean-2": {
+      "file": "basalte/clean-2.mp3",
+      "text": "Une ligne propre, du premier au dernier coup.",
+      "durationMs": 3134,
+      "bytes": 16077
+    },
+    "basalte/setback-1": {
+      "file": "basalte/setback-1.mp3",
+      "text": "Respire et regarde ce que menace l’autre camp.",
+      "durationMs": 3102,
+      "bytes": 15957
+    },
+    "basalte/recovery-1": {
+      "file": "basalte/recovery-1.mp3",
+      "text": "Te voilà de nouveau sur tes appuis.",
+      "durationMs": 1713,
+      "bytes": 8997
+    },
+    "nox/intro-1": {
+      "file": "nox/intro-1.mp3",
+      "text": "Observe, il y a toujours un détail.",
+      "durationMs": 2970,
+      "bytes": 15237
+    },
+    "nox/streak-3a": {
+      "file": "nox/streak-3a.mp3",
+      "text": "Bien vu, tu m’as entendu.",
+      "durationMs": 1615,
+      "bytes": 8517
+    },
+    "nox/streak-3b": {
+      "file": "nox/streak-3b.mp3",
+      "text": "Garde l’œil ouvert.",
+      "durationMs": 1447,
+      "bytes": 7677
+    },
+    "nox/streak-7a": {
+      "file": "nox/streak-7a.mp3",
+      "text": "Même moi, je t’ai à peine suivi.",
+      "durationMs": 2274,
+      "bytes": 11757
+    },
+    "nox/streak-7b": {
+      "file": "nox/streak-7b.mp3",
+      "text": "Aucun faux pas, je compte pourtant.",
+      "durationMs": 2808,
+      "bytes": 14517
+    },
+    "nox/clean-1": {
+      "file": "nox/clean-1.mp3",
+      "text": "Toute la ligne de mémoire, joli.",
+      "durationMs": 2910,
+      "bytes": 14997
+    },
+    "nox/clean-2": {
+      "file": "nox/clean-2.mp3",
+      "text": "Propre, je n’ai rien à redire.",
+      "durationMs": 2205,
+      "bytes": 11397
+    },
+    "nox/setback-1": {
+      "file": "nox/setback-1.mp3",
+      "text": "Reviens sur la position, un détail t’a échappé.",
+      "durationMs": 3185,
+      "bytes": 16317
+    },
+    "nox/recovery-1": {
+      "file": "nox/recovery-1.mp3",
+      "text": "Tu l’as vu cette fois, bien.",
+      "durationMs": 1368,
+      "bytes": 7317
+    },
+    "silex/intro-1": {
+      "file": "silex/intro-1.mp3",
+      "text": "Regarde comment tes pièces vont se répondre.",
+      "durationMs": 2973,
+      "bytes": 15237
+    },
+    "silex/streak-3a": {
+      "file": "silex/streak-3a.mp3",
+      "text": "Tu vois comment les coups se répondent ?",
+      "durationMs": 2044,
+      "bytes": 10677
+    },
+    "silex/streak-3b": {
+      "file": "silex/streak-3b.mp3",
+      "text": "Le plan prend forme, continue.",
+      "durationMs": 2471,
+      "bytes": 12837
+    },
+    "silex/streak-7a": {
+      "file": "silex/streak-7a.mp3",
+      "text": "Quelle suite, tout s’emboîte.",
+      "durationMs": 821,
+      "bytes": 4557
+    },
+    "silex/streak-7b": {
+      "file": "silex/streak-7b.mp3",
+      "text": "Tu as gardé le fil jusqu’au bout.",
+      "durationMs": 1768,
+      "bytes": 9237
+    },
+    "silex/clean-1": {
+      "file": "silex/clean-1.mp3",
+      "text": "Toute la ligne de mémoire, très bien.",
+      "durationMs": 2261,
+      "bytes": 11757
+    },
+    "silex/clean-2": {
+      "file": "silex/clean-2.mp3",
+      "text": "Tu as retrouvé chaque étape du plan.",
+      "durationMs": 2108,
+      "bytes": 10917
+    },
+    "silex/setback-1": {
+      "file": "silex/setback-1.mp3",
+      "text": "Essaie de retrouver l’idée derrière cette position.",
+      "durationMs": 2757,
+      "bytes": 14157
+    },
+    "silex/recovery-1": {
+      "file": "silex/recovery-1.mp3",
+      "text": "Voilà, tu as retrouvé l’idée.",
+      "durationMs": 1868,
+      "bytes": 9717
+    }
+  }
+}

@@ -1,0 +1,276 @@
+{
+  "version": 1,
+  "locale": "de",
+  "clips": {
+    "lina/intro-1": {
+      "file": "lina/intro-1.mp3",
+      "text": "Bereit für eine Variante?",
+      "durationMs": 1832,
+      "bytes": 9597
+    },
+    "lina/streak-3a": {
+      "file": "lina/streak-3a.mp3",
+      "text": "Gut, du findest deinen Rhythmus.",
+      "durationMs": 2192,
+      "bytes": 11397
+    },
+    "lina/streak-3b": {
+      "file": "lina/streak-3b.mp3",
+      "text": "Weiter so!",
+      "durationMs": 1034,
+      "bytes": 5637
+    },
+    "lina/streak-7a": {
+      "file": "lina/streak-7a.mp3",
+      "text": "Du bist eine Maschine!",
+      "durationMs": 1770,
+      "bytes": 9237
+    },
+    "lina/streak-7b": {
+      "file": "lina/streak-7b.mp3",
+      "text": "Jetzt läuft’s richtig!",
+      "durationMs": 1988,
+      "bytes": 10317
+    },
+    "lina/clean-1": {
+      "file": "lina/clean-1.mp3",
+      "text": "Gut gespielt, von Anfang bis Ende.",
+      "durationMs": 2960,
+      "bytes": 15237
+    },
+    "lina/clean-2": {
+      "file": "lina/clean-2.mp3",
+      "text": "Schöne Variante, ganz aus dem Kopf!",
+      "durationMs": 2770,
+      "bytes": 14277
+    },
+    "lina/setback-1": {
+      "file": "lina/setback-1.mp3",
+      "text": "Lass dir Zeit, ich bin da.",
+      "durationMs": 2866,
+      "bytes": 14757
+    },
+    "lina/recovery-1": {
+      "file": "lina/recovery-1.mp3",
+      "text": "Da ist der rote Faden wieder.",
+      "durationMs": 1942,
+      "bytes": 10077
+    },
+    "volt/intro-1": {
+      "file": "volt/intro-1.mp3",
+      "text": "Na los, schnappen wir uns die Initiative!",
+      "durationMs": 2553,
+      "bytes": 13197
+    },
+    "volt/streak-3a": {
+      "file": "volt/streak-3a.mp3",
+      "text": "Hopp, einer nach dem andern!",
+      "durationMs": 2140,
+      "bytes": 11157
+    },
+    "volt/streak-3b": {
+      "file": "volt/streak-3b.mp3",
+      "text": "Bleib in dem Tempo!",
+      "durationMs": 1319,
+      "bytes": 7077
+    },
+    "volt/streak-7a": {
+      "file": "volt/streak-7a.mp3",
+      "text": "Wow, dich hält keiner mehr auf!",
+      "durationMs": 2300,
+      "bytes": 11877
+    },
+    "volt/streak-7b": {
+      "file": "volt/streak-7b.mp3",
+      "text": "Ich blinzle und du hast schon wieder gezogen!",
+      "durationMs": 3122,
+      "bytes": 16077
+    },
+    "volt/clean-1": {
+      "file": "volt/clean-1.mp3",
+      "text": "Was für ein Lauf, ganz aus dem Kopf!",
+      "durationMs": 3129,
+      "bytes": 16077
+    },
+    "volt/clean-2": {
+      "file": "volt/clean-2.mp3",
+      "text": "Die ganze Variante ohne Patzer!",
+      "durationMs": 2482,
+      "bytes": 12837
+    },
+    "volt/setback-1": {
+      "file": "volt/setback-1.mp3",
+      "text": "Moment, schau aufs Zielfeld.",
+      "durationMs": 2137,
+      "bytes": 11157
+    },
+    "volt/recovery-1": {
+      "file": "volt/recovery-1.mp3",
+      "text": "Da ist der Funke wieder!",
+      "durationMs": 1544,
+      "bytes": 8157
+    },
+    "basalte/intro-1": {
+      "file": "basalte/intro-1.mp3",
+      "text": "Prüf erst deine Stellung.",
+      "durationMs": 2105,
+      "bytes": 10917
+    },
+    "basalte/streak-3a": {
+      "file": "basalte/streak-3a.mp3",
+      "text": "Solide, Zug für Zug.",
+      "durationMs": 2302,
+      "bytes": 11877
+    },
+    "basalte/streak-3b": {
+      "file": "basalte/streak-3b.mp3",
+      "text": "Das hält, mach weiter.",
+      "durationMs": 1658,
+      "bytes": 8757
+    },
+    "basalte/streak-7a": {
+      "file": "basalte/streak-7a.mp3",
+      "text": "Eine richtige Festung, gut gemacht.",
+      "durationMs": 2588,
+      "bytes": 13317
+    },
+    "basalte/streak-7b": {
+      "file": "basalte/streak-7b.mp3",
+      "text": "Du hältst die Stellung wie ein Fels.",
+      "durationMs": 2604,
+      "bytes": 13437
+    },
+    "basalte/clean-1": {
+      "file": "basalte/clean-1.mp3",
+      "text": "Die ganze Variante aus dem Kopf, gut gespielt.",
+      "durationMs": 3064,
+      "bytes": 15717
+    },
+    "basalte/clean-2": {
+      "file": "basalte/clean-2.mp3",
+      "text": "Sauber bis zum Schluss.",
+      "durationMs": 1511,
+      "bytes": 8037
+    },
+    "basalte/setback-1": {
+      "file": "basalte/setback-1.mp3",
+      "text": "Atme durch und prüfe die Drohung.",
+      "durationMs": 2400,
+      "bytes": 12477
+    },
+    "basalte/recovery-1": {
+      "file": "basalte/recovery-1.mp3",
+      "text": "Jetzt hast du wieder festen Stand.",
+      "durationMs": 2106,
+      "bytes": 10917
+    },
+    "nox/intro-1": {
+      "file": "nox/intro-1.mp3",
+      "text": "Schau genau hin.",
+      "durationMs": 1244,
+      "bytes": 6597
+    },
+    "nox/streak-3a": {
+      "file": "nox/streak-3a.mp3",
+      "text": "Gut gesehen, du hast zugehört.",
+      "durationMs": 2324,
+      "bytes": 11997
+    },
+    "nox/streak-3b": {
+      "file": "nox/streak-3b.mp3",
+      "text": "Halt die Augen offen.",
+      "durationMs": 1468,
+      "bytes": 7797
+    },
+    "nox/streak-7a": {
+      "file": "nox/streak-7a.mp3",
+      "text": "Sogar ich kam kaum hinterher.",
+      "durationMs": 2518,
+      "bytes": 12957
+    },
+    "nox/streak-7b": {
+      "file": "nox/streak-7b.mp3",
+      "text": "Kein Patzer, und ich zähle genau mit.",
+      "durationMs": 3130,
+      "bytes": 16077
+    },
+    "nox/clean-1": {
+      "file": "nox/clean-1.mp3",
+      "text": "Die ganze Variante aus dem Kopf, schön.",
+      "durationMs": 2886,
+      "bytes": 14877
+    },
+    "nox/clean-2": {
+      "file": "nox/clean-2.mp3",
+      "text": "Sauber, da gibt’s nichts hinzuzufügen.",
+      "durationMs": 2711,
+      "bytes": 14037
+    },
+    "nox/setback-1": {
+      "file": "nox/setback-1.mp3",
+      "text": "Schau noch mal hin, ein Detail ist dir entgangen.",
+      "durationMs": 3133,
+      "bytes": 16077
+    },
+    "nox/recovery-1": {
+      "file": "nox/recovery-1.mp3",
+      "text": "Diesmal hast du’s gesehen, gut.",
+      "durationMs": 2291,
+      "bytes": 11877
+    },
+    "silex/intro-1": {
+      "file": "silex/intro-1.mp3",
+      "text": "Schau, wie deine Figuren zusammenspielen können.",
+      "durationMs": 2921,
+      "bytes": 14997
+    },
+    "silex/streak-3a": {
+      "file": "silex/streak-3a.mp3",
+      "text": "Siehst du, wie die Züge zusammenpassen?",
+      "durationMs": 2754,
+      "bytes": 14157
+    },
+    "silex/streak-3b": {
+      "file": "silex/streak-3b.mp3",
+      "text": "Der Plan nimmt Form an, mach weiter.",
+      "durationMs": 2342,
+      "bytes": 12117
+    },
+    "silex/streak-7a": {
+      "file": "silex/streak-7a.mp3",
+      "text": "Jetzt passt alles zusammen.",
+      "durationMs": 1999,
+      "bytes": 10437
+    },
+    "silex/streak-7b": {
+      "file": "silex/streak-7b.mp3",
+      "text": "Du hast den Faden bis zum Ende gehalten.",
+      "durationMs": 2914,
+      "bytes": 14997
+    },
+    "silex/clean-1": {
+      "file": "silex/clean-1.mp3",
+      "text": "Die ganze Variante aus dem Kopf, sehr gut.",
+      "durationMs": 3115,
+      "bytes": 15957
+    },
+    "silex/clean-2": {
+      "file": "silex/clean-2.mp3",
+      "text": "Du hast jeden Schritt des Plans gefunden.",
+      "durationMs": 2680,
+      "bytes": 13797
+    },
+    "silex/setback-1": {
+      "file": "silex/setback-1.mp3",
+      "text": "Versuch dich an die Idee hinter dieser Stellung zu erinnern.",
+      "durationMs": 3117,
+      "bytes": 15957
+    },
+    "silex/recovery-1": {
+      "file": "silex/recovery-1.mp3",
+      "text": "Da ist sie wieder, die Idee.",
+      "durationMs": 2484,
+      "bytes": 12837
+    }
+  }
+}

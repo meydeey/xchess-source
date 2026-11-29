@@ -7,6 +7,7 @@ import '../visual-home.css'
 import { selection } from '../data.js'
 import { resolveLocale } from '../i18n.js'
 import { homeVisualMessages } from '../i18n-home-visual.js'
+import { coachMarkup, createCoach } from './coach.js'
 import * as sound from './sound.js'
 import { escapeHtml } from './shared.js'
 
@@ -31,7 +32,7 @@ function boardAt(board, options) {
   })
 }
 
-export function mount(host, { state, setActions, t }) {
+export function mount(host, { state, setActions, music, t }) {
   const words = homeVisualMessages[resolveLocale(state.settings.locale)]
   setActions({})
   host.classList.add('coach-opening')
@@ -46,20 +47,22 @@ export function mount(host, { state, setActions, t }) {
         <p class="coach-notation mono">${t('coach.italianSequence')}</p>
       </div>
       <div class="coach-copy">
-        <p class="coach-lead">${t('coach.playPrompt')}</p>
+        ${coachMarkup(`<p class="coach-lead">${t('coach.playPrompt')}</p><p class="coach-feedback" role="status"></p>`, { streak: false })}
         <div class="coach-controls">
           <div class="actions coach-moves" role="group" aria-label="${escapeHtml(t('coach.chooseMove'))}">
             ${['b5', 'c4', 'e2'].map((square) => `<button type="button" data-destination="${square}">${t('coach.bishopMove', { square })}</button>`).join('')}
           </div>
           <button type="button" class="link coach-hint">${t('session.hint')}</button>
         </div>
-        <p class="coach-feedback" role="status"></p>
         <div class="actions coach-finished" hidden>
           <a class="cta primary" href="#/opening/${FIRST_OPENING_ID}">${t('coach.continueItalian')}</a>
         </div>
       </div>
     </section>
   `
+  const coach = createCoach({ getSettings: () => state.settings, t, music })
+  coach.setOpening(opening)
+  coach.attach(host)
   const copy = host.querySelector('.coach-lead')
   const controls = host.querySelector('.coach-controls')
   const feedback = host.querySelector('.coach-feedback')
@@ -79,6 +82,7 @@ export function mount(host, { state, setActions, t }) {
     if (to !== firstMove.to) {
       board.set({ fen: initialPosition, turnColor: 'white', movable: { color: 'white', dests } })
       feedback.textContent = t('coach.tryAgain')
+      coach.show('frustrated')
       sound.play('error', { sounds })
       return
     }
@@ -88,6 +92,7 @@ export function mount(host, { state, setActions, t }) {
     host.querySelector('.coach-notation').textContent += ` ${t('coach.italianNotation')}`
     copy.textContent = t('coach.italianIdea')
     feedback.textContent = t('coach.correct')
+    coach.show('pleased')
     sound.play('success', { sounds })
     controls.hidden = true
     finished.hidden = false
@@ -98,6 +103,7 @@ export function mount(host, { state, setActions, t }) {
   function hint() {
     if (complete) return
     feedback.textContent = t('coach.italianHint')
+    coach.hint()
     board.setAutoShapes([{ orig: firstMove.from, dest: firstMove.to, brush: 'green' }])
   }
 
@@ -110,5 +116,5 @@ export function mount(host, { state, setActions, t }) {
   })
   host.querySelector('.coach-hint').addEventListener('click', hint)
   setActions({ hint })
-  return { destroy() { board.destroy() } }
+  return { destroy() { coach.destroy(); board.destroy() } }
 }

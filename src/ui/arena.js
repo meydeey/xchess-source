@@ -3,6 +3,8 @@ import { Chess } from 'chess.js'
 import 'chessground/assets/chessground.base.css'
 import 'chessground/assets/chessground.cburnett.css'
 import * as sound from './sound.js'
+import { scene } from './kit.js'
+import '../visual-exercises.css'
 import { showPromotion } from './promotion.js'
 
 function destinations(chess) {
@@ -18,16 +20,16 @@ export function mount(host, ctx) {
   const { t, state, setActions } = ctx
   host.classList.add('board-screen', 'arena-screen')
   host.innerHTML = `
-    <div class="arena-page">
+    <div class="arena-page" data-hue="violet">
       <header class="exercise-head arena-toolbar">
-        <a class="arena-back" href="#/exercises" aria-label="${t('exercises.back')}" title="${t('exercises.back')}"><span aria-hidden="true">←</span></a><h1 class="arena-title">${t('arena.title')}</h1>
+        <h1 class="arena-title">${t('arena.title')}</h1>
       </header>
       <div class="drill-host arena-stage">
         <section class="board-col">
           <div class="board-frame"><div class="cg-wrap board"></div><div class="promotion-choices" role="dialog" aria-modal="true" hidden aria-label="${t('exercises.promotion')}"></div></div>
         </section>
         <section class="drill-info exercise-info arena-info">
-          <img class="exercise-session-art" src="/art/advanced-arena.webp" data-art="advanced-arena" alt="" decoding="async">
+          ${scene('arena', 'exercise-session-art')}
           <h2 class="arena-status" role="status"></h2>
           <div class="actions arena-actions">
             <button type="button" class="arena-undo">${t('arena.undo')}</button>

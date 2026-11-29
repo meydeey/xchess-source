@@ -3,9 +3,10 @@ import {
   hashStr, createRng, addDays, newEvent, sortEvents, lineKey, comboMultiplier, moveXp, lineBonuses,
   xpForLevel, levelOf, titleOf, streakOf, generateQuests, questLabel, questProgress, chestReward,
   dailyPick, achievementsOf, historyFromProgress, deriveGame, questContext, recallProbability,
-  openingMemory, rushPositions, drawRush, rushXp, FREEZE_MAX, ACHIEVEMENTS,
+  openingMemory, rushPositions, drawRush, rushXp, FREEZE_MAX, ACHIEVEMENTS, TITLES,
 } from '../src/core/game.js'
-import { ACHIEVEMENT_ICONS, TIER_ICONS } from '../src/ui/achievement-visuals.js'
+import { existsSync } from 'node:fs'
+import { rankIndex } from '../src/ui/reward-art.js'
 import { flagForReview, DAY, localDateStr } from '../src/core/srs.js'
 
 const T0 = new Date('2026-09-22T10:00:00').getTime()
@@ -18,10 +19,14 @@ const META = {
 }
 const meta = (id) => META[id] ?? null
 
-test('chaque trophée a un symbole et les 3 paliers ont une médaille', () => {
-  expect(Object.keys(ACHIEVEMENT_ICONS).sort()).toEqual(ACHIEVEMENTS.map((a) => a.id).sort())
-  expect(Object.values(ACHIEVEMENT_ICONS).every(Boolean)).toBe(true)
-  expect(TIER_ICONS).toHaveLength(3)
+test('chaque trophée, rang et palier a son illustration', () => {
+  const missing = [...ACHIEVEMENTS.map((a) => a.id), ...TITLES.map((_, i) => `rank-${i}`), ...[1, 2, 3, 4, 5].map((n) => `tier-${n}`)]
+    .filter((name) => !existsSync(new URL(`../public/art/objects/${name}.webp`, import.meta.url)))
+  expect(missing).toEqual([])
+})
+
+test('le rang illustré suit les seuils de titres', () => {
+  expect([1, 4, 5, 15, 49, 50, 80].map(rankIndex)).toEqual([0, 0, 1, 3, 9, 10, 10])
 })
 
 describe('hasard reproductible et dates', () => {
@@ -168,6 +173,15 @@ describe('coffre et découverte du jour', () => {
     expect(chestReward('2026-09-22')).toEqual(chestReward('2026-09-22'))
     const kinds = new Set(Array.from({ length: 400 }, (_, k) => chestReward(addDays('2026-01-01', k)).kind))
     expect(kinds).toEqual(new Set(['xp', 'freeze', 'boost', 'jackpot']))
+  })
+  test('le coffre des 3 quêtes garde son tirage et sa forme à côté du défi du jour', () => {
+    expect([0, 1, 2, 3].map((k) => chestReward(addDays('2026-11-30', k)))).toEqual([{ kind: 'freeze', xp: 0 }, { kind: 'xp', xp: 57 }, { kind: 'boost', xp: 0, minutes: 15 }, { kind: 'freeze', xp: 0 }])
+    const now = new Date(2026, 10, 30, 12).getTime()
+    const reward = chestReward('2026-11-30')
+    const opened = newEvent('chest', { at: now, xp: reward.xp, data: { reward } })
+    const { today } = deriveGame([opened], { now })
+    expect(today.chest).toEqual({ opened: reward, available: false })
+    expect(today.daily.chest).toEqual({ opened: null, available: false })
   })
   test('découverte : reproductible, jamais jouée, 12 coups au plus', () => {
     const openings = [

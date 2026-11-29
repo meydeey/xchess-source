@@ -40,7 +40,7 @@ export const visualMessages = {
     'progress.memoryReady': 'Variantes para revisar', 'progress.shortcuts': 'Atalhos de progresso',
   },
   de: {
-    'nav.today': 'Start', 'nav.challenges': 'Aufgaben', 'nav.help': 'Hilfe',
+    'nav.today': 'Start', 'nav.challenges': 'Challenges', 'nav.help': 'Hilfe',
     'shell.signature': 'Einen Zug voraus', 'shell.sound': 'Soundeffekte', 'shell.guided': 'Geführte Lektion',
     'exercises.warmup': 'Aufwärmen', 'exercises.playOne': '1 Stellung spielen', 'exercises.patterns': 'Motive',
     'exercises.patternsSummary': 'Trainiere ein bestimmtes Motiv.', 'exercises.advanced': 'Eine Stufe höher',

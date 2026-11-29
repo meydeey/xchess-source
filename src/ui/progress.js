@@ -1,77 +1,71 @@
 import { selection, openings, catalogMeta } from '../data.js'
 import { statusOf } from '../core/srs.js'
-import { progressDays, sortEvents, TITLES } from '../core/game.js'
+import { progressDays, sortEvents } from '../core/game.js'
 import { buildSession } from '../core/session.js'
-import { CHALLENGE_STAGES } from '../core/challenges.js'
 import { resolveOpening, getCachedLines, escapeHtml } from './shared.js'
 import * as statsScreen from './stats.js'
-import { resolveLocale, t } from '../i18n.js'
-import { pathDetailMessages } from '../i18n-challenges.js'
-import { ACHIEVEMENT_ICONS, TIER_ICONS } from './achievement-visuals.js'
-import { difficultyIcon, rankMedallion } from './reward-art.js'
+import { t } from '../i18n.js'
+import { bar, medal, objectIcon } from './kit.js'
+import { rankLadder, rankName, throneHero, trophyRow } from './player.js'
 import '../visual-progress.css'
 
 const OVERVIEW_TABS = ['activity', 'memory']
-const DETAILS = ['path', 'cards', 'trophies', 'atlas', 'stats']
+const DETAILS = ['cards', 'trophies', 'atlas', 'stats']
 const VOLUMES = ['A', 'B', 'C', 'D', 'E']
 const PRACTICE_KINDS = ['line', 'puzzle', 'drill', 'rush']
-const SHORTCUTS = [
-  ['#/progress/path', 'progress.path'],
-  ['#/progress/cards', 'progress.cards'],
-  ['#/progress/trophies', 'progress.trophies'],
+const LINKS = [
   ['#/games', 'coach.myGames'],
-  ['#/progress/atlas', 'progress.atlas'],
+  ['#/progress/cards', 'mastery.title'],
+  ['#/progress/atlas', 'rd.progress.atlas'],
   ['#/progress/stats', 'progress.stats'],
+  ['#/progress/activity', 'rd.progress.activity'],
+  ['#/progress/memory', 'rd.progress.memory'],
 ]
+const STRENGTHS = [['tactics', 'mates', 'violet'], ['attack', 'swords', 'coral'], ['defense', 'shield', 'blue'], ['technique', 'key', 'green']]
+const MIN_ATTEMPTS = 5
 
 export async function mount(host, ctx) {
   const { params, game, state } = ctx
   const locale = state.settings.locale
   const tr = (key, values) => t(locale, key, values)
-  const tab = [...OVERVIEW_TABS, ...DETAILS].includes(params.tab) ? params.tab : 'activity'
+  const tab = [...OVERVIEW_TABS, ...DETAILS].includes(params.tab) ? params.tab : null
   const g = game.derive()
   let sub
 
-  if (OVERVIEW_TABS.includes(tab)) {
+  if (!tab) {
+    const attempts = await ctx.getPuzzleAttempts()
+    host.innerHTML = overview(g, attempts, tr, locale)
+    centerRank(host)
+  } else if (OVERVIEW_TABS.includes(tab)) {
     const practice = game.events.filter((event) => PRACTICE_KINDS.includes(event.kind))
     const days = progressDays(state.progress)
     for (const event of practice) if (event.day) days.add(event.day)
+    const content = tab === 'memory' ? await memory(state, tr, locale) : activity(practice, tr, locale, ctx.recommendation())
     host.innerHTML = `
-      <div class="progress-page progress-overview-page">
-        <h1 class="progress-page-title">${tr('nav.progress')}</h1>
-        ${metrics(g, days.size, tr, locale)}
-        <div class="progress-layout">
-          <section class="progress-panel">
-            <nav class="progress-tabs" aria-label="${tr('nav.progress')}">
-              ${OVERVIEW_TABS.map((id) => `<a data-tab="${id}" href="#/progress/${id}"${id === tab ? ' aria-current="page"' : ''}>${tr(`progress.${id}`)}</a>`).join('')}
-            </nav>
-            <div class="progress-tab-content"></div>
-          </section>
-          <nav class="progress-shortcuts" aria-label="${tr('progress.shortcuts')}">
-            ${SHORTCUTS.map(([href, key]) => `<a href="${href}">${tr(key)}<span aria-hidden="true">›</span></a>`).join('')}
+      <div class="progress-page x-stack">
+        <section class="x-card progress-panel">
+          <h1 class="x-title">${tr(`rd.progress.${tab}`)}</h1>
+          <nav class="progress-tabs" aria-label="${tr('nav.progress')}">
+            ${OVERVIEW_TABS.map((id) => `<a href="#/progress/${id}"${id === tab ? ' aria-current="page"' : ''}>${tr(`progress.${id}`)}</a>`).join('')}
           </nav>
-        </div>
+          ${tab === 'activity' ? `<p class="x-note x-num progress-days">${tr('progress.practiceDays')} : <b>${new Intl.NumberFormat(locale).format(days.size)}</b></p>` : ''}
+          ${content}
+        </section>
       </div>
     `
-    const content = host.querySelector('.progress-tab-content')
-    content.innerHTML = tab === 'memory' ? await memory(state, tr, locale) : activity(practice, tr, locale, ctx.recommendation())
   } else {
     host.innerHTML = `
-      <div class="progress-page progress-detail-page">
-        <header class="progress-detail-heading">
-          <a class="progress-return" href="#/progress"><span aria-hidden="true">‹</span> ${tr('nav.progress')}</a>
-          <h1>${tr(tab === 'path' ? 'nav.challenges' : `progress.${tab}`)}</h1>
-        </header>
+      <div class="progress-page">
+        <h1 class="${tab === 'trophies' ? 'x-visually-hidden' : 'x-title'}">${tr(tab === 'cards' ? 'mastery.title' : tab === 'atlas' ? 'rd.progress.atlas' : `progress.${tab}`)}</h1>
         <div class="progress-body"></div>
       </div>
     `
     const body = host.querySelector('.progress-body')
-    if (tab === 'path') {
-      body.innerHTML = pathView(await ctx.getChallengePath(), await ctx.getMastery(), tr, pathDetailMessages[resolveLocale(locale)])
-      body.addEventListener('click', togglePathBadge)
-    } else if (tab === 'cards') body.innerHTML = cardsView(await ctx.getMastery(), tr, locale)
-    else if (tab === 'trophies') body.innerHTML = trophies(g, tr, locale)
-    else if (tab === 'atlas') body.innerHTML = await atlas(ctx, tr)
+    if (tab === 'cards') body.innerHTML = cardsView(await ctx.getMastery(), tr, locale)
+    else if (tab === 'trophies') {
+      body.innerHTML = trophies(g, tr, locale)
+      centerRank(host)
+    } else if (tab === 'atlas') body.innerHTML = await atlas(ctx, tr)
     else {
       body.innerHTML = `<div class="stats-host"></div>${xpHistory(g, tr, locale)}`
       sub = await statsScreen.mount(body.querySelector('.stats-host'), { ...ctx, embedded: true })
@@ -80,24 +74,68 @@ export async function mount(host, ctx) {
   return { destroy() { sub?.destroy?.() } }
 }
 
-function metrics({ counters, level }, days, tr, locale) {
+// Puts the current rank in the middle of the ladder when the 11 ranks are wider than the screen.
+function centerRank(host) {
+  const ladder = host.querySelector('.x-ladder')
+  const current = ladder?.querySelector('[aria-current]')
+  if (!current) return
+  const box = ladder.getBoundingClientRect()
+  const item = current.getBoundingClientRect()
+  ladder.scrollLeft += item.left - box.left - (box.width - item.width) / 2
+}
+
+const ratio = (a) => Math.min(a.value, a.target) / a.target
+const byRatio = (a, b) => ratio(b) - ratio(a)
+
+function trophyGrid(list, tr, locale) {
+  return `<div class="trophy-rows">${list.map((a) => trophyRow(a, { t: tr, locale })).join('')}</div>`
+}
+
+function overview(g, attempts, tr, locale) {
   const num = new Intl.NumberFormat(locale)
-  const values = [
-    ['progress.record.lines', counters.lines],
-    ['progress.record.puzzles', counters.puzzlesSolved],
-    ['progress.practiceDays', days],
-  ]
-  return `<a class="progress-rank" href="#/progress/trophies">
-    ${rankMedallion(level.level)}
-    <strong>${tr('header.level', { level: level.level })}</strong>
-    <span class="mono">${num.format(level.into)} / ${num.format(level.span)} XP</span>
-    <span aria-hidden="true">›</span>
-  </a><dl class="progress-metrics">${values.map(([key, value]) => `
-    <div class="progress-metric">
-      <dt>${tr(key)}</dt>
-      <dd>${num.format(value)}</dd>
+  const { level } = g
+  const ranks = level.nextTitle ? level.nextTitle.level - level.level : 0
+  const heading = level.nextTitle
+    ? tr(ranks === 1 ? 'rd.progress.nextRankOne' : 'rd.progress.nextRank', { count: ranks, rank: tr(`title.${level.nextTitle.level}`) })
+    : tr('progress.allTitles')
+  const next = g.achievements.filter((a) => !a.done).sort(byRatio).slice(0, 4)
+  return `
+    <div class="progress-page x-stack">
+      ${throneHero(g, { t: tr, locale, heading, aside: tr('rd.progress.xpEarned', { xp: num.format(g.xp) }) })}
+      <section class="x-card progress-ladder" aria-labelledby="progress-ladder"><h2 class="x-title" id="progress-ladder">${tr('rd.progress.path')}</h2>${rankLadder(level.level, { t: tr })}</section>
+      <div class="progress-pair">
+        ${xpHistory(g, tr, locale)}
+        ${strengths(attempts, tr, locale)}
+      </div>
+      ${next.length ? `<section class="progress-section">
+        <header class="x-head"><h2 class="x-title">${tr('rd.progress.nextTrophies')}</h2><a class="x-link" href="#/progress/trophies">${tr('rd.progress.allTrophies', { count: g.achievements.length })}</a></header>
+        ${trophyGrid(next, tr, locale)}
+      </section>` : `<a class="x-btn" href="#/progress/trophies">${tr('rd.progress.allTrophies', { count: g.achievements.length })}</a>`}
+      <nav class="progress-links" aria-label="${tr('progress.shortcuts')}">
+        ${LINKS.map(([href, key]) => `<a href="${href}">${tr(key)}<span aria-hidden="true">›</span></a>`).join('')}
+      </nav>
     </div>
-  `).join('')}</dl>`
+  `
+}
+
+// Share of puzzles solved per category. Below 5 attempts a rate would mean nothing: only the count shows.
+function strengths(attempts, tr, locale) {
+  const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 })
+  const rows = STRENGTHS.map(([cat, icon, hue]) => {
+    const played = attempts.filter((attempt) => attempt.cat === cat)
+    const solved = played.filter((attempt) => attempt.result === 'solved').length
+    const known = played.length >= MIN_ATTEMPTS
+    const rate = known ? Math.floor((solved / played.length) * 100) / 100 : -1
+    return { cat, icon, hue, rate, known, count: played.length }
+  }).sort((a, b) => b.rate - a.rate)
+  return `
+    <section class="x-card strengths" aria-labelledby="progress-strengths">
+      <h2 class="x-title" id="progress-strengths">${tr('rd.progress.strengths')}</h2>
+      ${rows.some((row) => row.known) ? '' : `<p class="x-note">${tr('rd.progress.strengthsEmpty', { count: MIN_ATTEMPTS })}</p>`}
+      <ul class="x-num">${rows.map((row) => `<li data-hue="${row.hue}">${objectIcon(row.icon)}<h3><a href="#/exercises/${row.cat}">${tr(`mode.${row.cat}`)}</a></h3>
+        ${row.known ? `<b>${percent.format(row.rate)}</b>${bar(row.rate * 100)}` : `<small>${tr('rd.progress.attempts', { count: row.count, needed: MIN_ATTEMPTS })}</small>`}</li>`).join('')}</ul>
+    </section>
+  `
 }
 
 function openingName(opening, locale) {
@@ -165,141 +203,29 @@ async function memory(state, tr, locale) {
   `
 }
 
-function pathView(path, mastery, tr, labels) {
-  const quickLinks = ['#/exercises/mixed', '#/library', '#/exercises/mixed']
-  const quickIcons = ['exercises', 'library', 'challenges']
-  const quickActions = ['path.action.puzzle', 'nav.library', 'path.action.puzzle']
-  const quick = mastery.quickStart.steps.map((done, i) => ({
-    id: `quick-${i}`,
-    title: labels.quick[i],
-    icon: `<span class="path-quick-icon">${pathIcon(quickIcons[i])}</span>`,
-    status: done ? tr('path.complete') : labels.pending,
-    complete: done,
-    details: `<div class="path-quick-detail">
-      <h3>${tr(`mastery.quick.${i}`)}</h3>
-      <a class="cta" href="${quickLinks[i]}">${tr(quickActions[i])} <span aria-hidden="true">↗</span></a>
-    </div>`,
-  }))
-  const stages = path.stages.map((stage, index) => {
-    const current = index === path.focusIndex && !stage.complete
-    return {
-      id: stage.id,
-      title: tr(`path.stage.${stage.id}`),
-      depth: index + 1,
-      icon: difficultyIcon(index + 1, 'path-medallion'),
-      status: stage.complete ? tr('path.complete') : current ? tr('path.current') : `${stage.min}–${stage.max}`,
-      current,
-      complete: stage.complete,
-      details: pathStageDetails(stage, CHALLENGE_STAGES[index].distinctGames, tr, labels),
-    }
-  })
-  return `
-    <section class="card path-intro challenge-banner" data-difficulty="${path.focusIndex + 1}">
-      <div>
-        <p class="eyebrow">${tr(path.focus.complete ? 'path.complete' : 'path.current')}</p>
-        <h2>${tr(`path.stage.${path.focus.id}`)}</h2>
-        <p>${tr(path.provisional ? 'path.provisional' : 'path.measured')}</p>
-      </div>
-      ${difficultyIcon(path.focusIndex + 1, 'path-banner-icon')}
-      <a class="cta primary" href="${path.next.href}">${tr(`path.action.${path.next.kind}`)} <span aria-hidden="true">↗</span></a>
-    </section>
-    ${pathBadgeGroup('quick', tr('mastery.quickTitle'), quick, mastery.quickStart.complete ?
-      tr('mastery.quickPlaque') : tr('mastery.quickPending', { count: mastery.quickStart.steps.filter(Boolean).length }))}
-    ${pathBadgeGroup('stages', labels.stages, stages)}
-    <p class="path-disclaimer">${tr('path.notElo')}</p>
-  `
-}
-
-function pathIcon(id) {
-  return `<svg class="nav-icon" aria-hidden="true"><use href="#app-${id}"/></svg>`
-}
-
-function pathBadgeGroup(id, title, badges, status = '') {
-  return `<section class="path-group" aria-labelledby="path-group-${id}">
-    <div class="path-group-heading">
-      <h2 id="path-group-${id}">${title}</h2>
-      ${status ? `<p>${status}</p>` : ''}
-    </div>
-    <div class="path-badges path-badges-${id}">
-      ${badges.map((badge) => `<button class="path-badge" type="button" id="path-badge-${badge.id}"
-        aria-expanded="false" aria-controls="path-detail-${badge.id}"${badge.depth ? ` data-difficulty="${badge.depth}"` : ''}${badge.current ? ' aria-current="step"' : ''}${badge.complete ? ' data-complete' : ''}>
-        ${badge.icon}
-        <span class="path-badge-label"><strong>${badge.title}</strong><small>${badge.complete ? '<span aria-hidden="true">✓</span> ' : ''}${badge.status}</small></span>
-        ${pathIcon('chevron')}
-      </button>`).join('')}
-    </div>
-    ${badges.map((badge) => `<div class="card path-detail" id="path-detail-${badge.id}" role="region"
-      aria-labelledby="path-badge-${badge.id}" hidden>${badge.details}</div>`).join('')}
-  </section>`
-}
-
-function togglePathBadge(event) {
-  const button = event.target.closest('.path-badge')
-  if (!button) return
-  const group = button.closest('.path-group')
-  const expanded = group.querySelector('.path-badge[aria-expanded="true"]')
-  if (expanded) {
-    expanded.setAttribute('aria-expanded', 'false')
-    group.querySelector(`#${expanded.getAttribute('aria-controls')}`).hidden = true
-  }
-  if (button === expanded) return
-  button.setAttribute('aria-expanded', 'true')
-  group.querySelector(`#${button.getAttribute('aria-controls')}`).hidden = false
-}
-
-function pathStageDetails(stage, distinctTarget, tr, labels) {
-  return `
-    <header class="path-stage-heading">
-      <h3>${tr(`path.stage.${stage.id}`)}</h3>
-      <span>${tr('path.difficulty', stage)}</span>
-      ${stage.complete ? `<strong>${tr('mastery.pathPlaque')}</strong>` : ''}
-    </header>
-    ${stage.inherited ? `<p class="path-inherited">${tr('path.inherited')}</p>` : ''}
-    <div class="path-proofs">
-      <a href="#/exercises/mixed/${stage.id}">
-        <b>${tr('path.puzzles')} <span aria-hidden="true">↗</span></b>
-        <span>${tr('mastery.puzzleCount', { count: stage.puzzle.attempted, target: stage.count })}</span>
-        <span>${tr('path.wins', { wins: stage.puzzle.wins, target: stage.wins })}</span>
-        <span>${tr('path.categories', { count: stage.puzzle.categories, target: stage.categories })}</span>
-        <small>${labels.puzzles}</small>
-        ${stage.puzzle.passed ? `<strong class="path-proof-complete">✓ ${tr('path.complete')}</strong>` : ''}
-      </a>
-      <a href="#/session/go">
-        <b>${tr('path.recall')} <span aria-hidden="true">↗</span></b>
-        <span>${tr('path.lines', { count: Math.min(stage.recalled, stage.lines), target: stage.lines })}</span>
-        <small>${labels.recall}</small>
-      </a>
-      ${stage.games ? `<a href="#/games">
-        <b>${tr('path.games')} <span aria-hidden="true">↗</span></b>
-        <span>${tr('path.decisions', { count: Math.min(stage.replayed, stage.games), target: stage.games })}</span>
-        ${distinctTarget ? `<span>${tr('mastery.distinctGames', { count: Math.min(stage.distinctGames, distinctTarget), target: distinctTarget })}</span>` : ''}
-        <small>${labels.games}</small>
-      </a>` : `<div><b>${tr('path.games')}</b><small>${tr('path.later')}</small></div>`}
-    </div>
-  `
-}
-
 function cardsView(mastery, tr, locale) {
   const nameOf = (card) => {
     if (card.kind === 'theme') return tr(`theme.${card.id}`)
     const opening = resolveOpening(card.id, { selection, openings })
     return locale === 'fr' ? opening?.name || card.id : opening?.lichessName || opening?.name || card.id
   }
+  // Levels 0 to 5 share the 4 medal rings: grey, bronze (1 and 2), silver (3 and 4), gold (5).
+  const ring = (level) => Math.min(3, Math.ceil(level / 2))
   const cardHtml = (card) => `
-    <article class="mastery-card" data-level="${card.level}">
-      <header><span class="mastery-symbol" aria-hidden="true">${card.kind === 'theme' ? '♞' : '♜'}</span><div><h3>${escapeHtml(nameOf(card))}</h3><p>${tr(`mastery.level.${card.level}`)}${card.revive ? ` · <strong>${tr('mastery.revive')}</strong>` : ''}</p></div><b class="mono">${card.level}/5</b></header>
-      <div class="mastery-pips" aria-label="${tr(`mastery.level.${card.level}`)}">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= card.level ? 'on' : ''}"></i>`).join('')}</div>
+    <article class="mastery-card" data-hue="${card.kind === 'theme' ? 'violet' : 'blue'}">
+      <header>${medal({ id: card.kind === 'theme' ? 'quests' : 'openings', tier: ring(card.level), tiers: [1, 2, 3] }, 'mastery-medal')}<div><h3>${escapeHtml(nameOf(card))}</h3><p>${tr(`mastery.level.${card.level}`)}${card.revive ? ` · <strong>${tr('mastery.revive')}</strong>` : ''}</p></div><b class="x-num">${card.level}/5</b></header>
+      ${bar((card.level / 5) * 100)}
       <p>${card.recent.rate === null ? tr('mastery.recentEmpty') : tr('mastery.recent', card.recent)}</p>
       <p>${card.next ? tr(`mastery.next.${card.next.kind}`, card.next) : tr('mastery.max')}</p>
-      ${card.level === 5 ? `<p class="mastery-plaque">♛ ${tr('mastery.cardPlaque')} · ${tr('mastery.level5Proof')}</p>` : ''}
-      <a href="${card.href}">${tr('mastery.practice')} ↗</a>
+      ${card.level === 5 ? `<p class="mastery-plaque">${tr('mastery.cardPlaque')} · ${tr('mastery.level5Proof')}</p>` : ''}
+      <a class="x-link" href="${card.href}">${tr('mastery.practice')}</a>
     </article>`
   const themes = mastery.cards.filter((card) => card.kind === 'theme')
   const openingsCards = mastery.cards.filter((card) => card.kind === 'opening').sort((a, b) => nameOf(a).localeCompare(nameOf(b), locale))
   return `
-    <section class="card mastery-intro"><h2>${tr('mastery.title')}</h2><p>${tr('mastery.intro')}</p><details><summary>${tr('mastery.max')}</summary><p>${tr('mastery.rules')}</p></details></section>
-    <section class="mastery-section"><h2>${tr('mastery.themes')}</h2><div class="mastery-grid">${themes.map(cardHtml).join('')}</div></section>
-    <section class="mastery-section"><h2>${tr('mastery.openings')}</h2>${openingsCards.length ? `<div class="mastery-grid">${openingsCards.map(cardHtml).join('')}</div>` : `<p class="muted">${tr('mastery.emptyOpenings')}</p>`}</section>
+    <section class="x-card mastery-intro"><p>${tr('mastery.intro')}</p><details><summary>${tr('mastery.max')}</summary><p>${tr('mastery.rules')}</p></details></section>
+    <section class="mastery-section"><h2 class="x-title">${tr('mastery.themes')}</h2><div class="mastery-grid">${themes.map(cardHtml).join('')}</div></section>
+    <section class="mastery-section"><h2 class="x-title">${tr('mastery.openings')}</h2>${openingsCards.length ? `<div class="mastery-grid">${openingsCards.map(cardHtml).join('')}</div>` : `<p class="x-note">${tr('mastery.emptyOpenings')}</p>`}</section>
   `
 }
 
@@ -309,10 +235,12 @@ function trophies(g, tr, locale) {
   const NUM = new Intl.NumberFormat(locale)
   const unlocked = achievements.reduce((s, a) => s + a.tier, 0)
   const total = achievements.reduce((s, a) => s + a.tiers.length, 0)
-  const ladder = TITLES.map(([min]) => {
-    const state = level.level >= min ? (TITLES.filter(([value]) => value <= level.level).at(-1)[0] === min ? 'current' : 'done') : 'todo'
-    return `<li data-state="${state}"><b>${tr(`title.${min}`)}</b><small>${tr('header.level', { level: min })}</small></li>`
-  }).join('')
+  const open = achievements.filter((a) => !a.done).sort(byRatio)
+  const groups = [
+    ['rd.progress.groupNear', open.filter((a) => ratio(a) >= .5)],
+    ['rd.progress.groupOpen', open.filter((a) => ratio(a) < .5)],
+    ['rd.progress.groupWon', achievements.filter((a) => a.done)],
+  ]
   const records = [
     [counters.comboBest, tr('progress.record.combo')],
     [counters.rushBest, tr('progress.record.rush')],
@@ -323,34 +251,16 @@ function trophies(g, tr, locale) {
     [NUM.format(counters.openings.size), tr('progress.record.openings')],
   ]
   return `
-    <section class="card trophy-head">
-      <div class="hero-level">
-        ${rankMedallion(level.level)}
-        <div>
-          <p class="hero-title">${tr(`title.${TITLES.filter(([value]) => value <= level.level).at(-1)[0]}`)} <small>${tr('today.level', { level: level.level })}</small></p>
-          <p class="hero-sub mono">${tr('progress.totalXp', { xp: NUM.format(g.xp), unlocked, total })}</p>
-          <p class="hero-next">${level.nextTitle ? tr('progress.nextTitle', { title: tr(`title.${level.nextTitle.level}`), level: level.nextTitle.level }) : tr('progress.allTitles')}</p>
-        </div>
-      </div>
-      <ol class="title-ladder">${ladder}</ol>
+    <section class="x-card progress-ladder">
+      <header class="x-head"><h2 class="x-title">${tr('rd.progress.rankLevel', { rank: rankName(level.level, tr), level: level.level })}</h2><span class="x-note x-num">${tr('rd.progress.tiers', { unlocked, total })}</span></header>
+      ${rankLadder(level.level, { t: tr })}
+      <p class="x-note x-num">${tr('rd.progress.xpEarned', { xp: NUM.format(g.xp) })}. ${level.nextTitle ? tr('progress.nextTitle', { title: tr(`title.${level.nextTitle.level}`), level: level.nextTitle.level }) : tr('progress.allTitles')}</p>
     </section>
-    <div class="records">${records.map(([v, l]) => `<div class="record-tile"><b class="mono">${v}</b><span>${l}</span></div>`).join('')}</div>
-    <div class="trophy-grid">
-      ${achievements.map((a) => {
-        const pct = Math.min(100, Math.round((Math.min(a.value, a.target) / a.target) * 100))
-        const medals = a.tiers.map((_, i) => `<span class="trophy-medal${i < a.tier ? ' on' : ''}" aria-label="${tr(a.tiers.length > 1 ? `progress.tier.${i}` : 'progress.unlocked')}${i < a.tier ? ' ✓' : ''}">${a.tiers.length > 1 ? TIER_ICONS[i] : '🌟'}</span>`).join('')
-        return `
-          <article class="trophy${a.tier ? ' unlocked' : ''}${a.done ? ' done' : ''}">
-            <span class="trophy-symbol" aria-hidden="true">${ACHIEVEMENT_ICONS[a.id]}</span>
-            <div class="trophy-content">
-              <header><b>${tr(`achievement.${a.id}.name`)}</b><span class="medals">${medals}</span></header>
-              <p>${tr(`achievement.${a.id}.desc`, { n: a.target })}</p>
-              <div class="qbar" aria-hidden="true"><i style="width:${pct}%"></i></div>
-              <small class="mono">${a.done ? tr('progress.done') : `${NUM.format(Math.min(a.value, a.target))}/${NUM.format(a.target)}`}</small>
-            </div>
-          </article>`
-      }).join('')}
-    </div>
+    ${groups.map(([key, list]) => list.length ? `<section class="progress-section"><h2 class="x-title">${tr(key)}</h2>${trophyGrid(list, tr, locale)}</section>` : '').join('')}
+    <section class="progress-section">
+      <h2 class="x-title">${tr('rd.progress.records')}</h2>
+      <ul class="record-list x-num">${records.map(([v, l]) => `<li><b>${v}</b><span>${l}</span></li>`).join('')}</ul>
+    </section>
   `
 }
 
@@ -391,14 +301,16 @@ async function atlas({ state }, tr) {
         : `<span class="eco-cell" data-level="none" title="${title}"></span>`
     }).join('')
     const done = [...level.keys()].filter((c) => c[0] === v).length
+    const size = [...openingsByCode.keys()].filter((c) => c[0] === v).length
     return `
       <section class="eco-volume">
-        <header><b>${v}</b><span>${tr(`progress.volume.${v}`)}</span><small class="mono">${done}/${[...openingsByCode.keys()].filter((c) => c[0] === v).length}</small></header>
+        <header><b>${v}</b><span>${tr(`progress.volume.${v}`)}</span><small class="x-num">${done}/${size}</small></header>
+        ${bar((done / size) * 100, { hue: 'green' })}
         <div class="eco-grid">${cells}</div>
       </section>`
   }).join('')
   return `
-    <section class="atlas">
+    <section class="x-card atlas">
       <p class="atlas-summary">${tr('progress.atlasSummary', { explored, mastered, total: openingsByCode.size })}</p>
       <p class="atlas-legend">
         <span><i class="eco-cell" data-level="0"></i> ${tr('progress.atlasNever')}</span>
@@ -421,20 +333,21 @@ function xpHistory(g, tr, locale) {
   const delta = g.week.prevXp ? Math.round(((g.week.xp - g.week.prevXp) / g.week.prevXp) * 100) : null
   const summary = tr('progress.xpSummary', { days: g.history.map((h) => `${DAY_FMT.format(new Date(`${h.day}T12:00:00`))} ${h.xp}`).join(', ') })
   return `
-    <section class="card xp-history">
-      <header class="card-head">
-        <h2>${tr('progress.xp14')}</h2>
-        <span class="muted">${tr('progress.xp7', { xp: NUM.format(g.week.xp) })}${delta != null ? tr('progress.xpDelta', { delta: `${delta >= 0 ? '+' : '−'}${Math.abs(delta)}` }) : ''}</span>
+    <section class="x-card xp-history">
+      <header class="x-head">
+        <h2 class="x-title">${tr('progress.xp14')}</h2>
+        <span class="x-note x-num">${tr('progress.xpGoal', { xp: g.today.goal })}</span>
       </header>
-      <div class="xp-bars" role="img" aria-label="${summary}" style="--g:${(g.today.goal / max).toFixed(3)}">
-        <span class="xp-goal" title="${tr('progress.xpGoal', { xp: g.today.goal })}"></span>
-        ${g.history.map((h) => `
-          <div class="xp-col${h.xp >= g.today.goal ? ' met' : ''}">
+      <div class="xp-bars x-num" role="img" aria-label="${summary}" style="--g:${(g.today.goal / max).toFixed(3)}">
+        <span class="xp-goal"></span>
+        ${g.history.map((h, index) => `
+          <div class="xp-col${h.xp >= g.today.goal ? ' met' : ''}${index === g.history.length - 1 ? ' now' : ''}">
             <span class="xp-bar" style="height:${(h.xp / max) * 100}%"></span>
-            <small class="mono">${h.xp || ''}</small>
-            <small>${DAY_FMT.format(new Date(`${h.day}T12:00:00`)).replace('.', '')}</small>
+            <small>${h.xp || ''}</small>
+            <small>${Number(h.day.slice(8))}</small>
           </div>`).join('')}
       </div>
+      <p class="x-note x-num">${tr('progress.xp7', { xp: NUM.format(g.week.xp) })}${delta != null ? tr('progress.xpDelta', { delta: `${delta >= 0 ? '+' : '−'}${Math.abs(delta)}` }) : ''}</p>
     </section>
   `
 }

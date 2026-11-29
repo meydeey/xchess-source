@@ -10,6 +10,10 @@ import { openingPracticeMessages } from './i18n-opening-practice.js'
 import { visualMessages } from './i18n-visual.js'
 import { ptMessages } from './i18n-pt.js'
 import { deMessages } from './i18n-de.js'
+import { homeRedesignMessages } from './i18n-redesign-home.js'
+import { openingsRedesignMessages } from './i18n-redesign-openings.js'
+import { progressRedesignMessages } from './i18n-redesign-progress.js'
+import { playRedesignMessages } from './i18n-redesign-play.js'
 
 export const LOCALE_NAMES = { en: 'English', fr: 'Français', es: 'Español', 'pt-BR': 'Português (Brasil)', de: 'Deutsch' }
 export const LOCALES = Object.keys(LOCALE_NAMES)
@@ -26,9 +30,14 @@ export function deviceLocale() {
   return [device?.language, ...(device?.languages ?? [])].map(supportedLocale).find(Boolean) ?? 'en'
 }
 
+const redesign = Object.fromEntries(LOCALES.map((locale) => [locale, {
+  ...homeRedesignMessages[locale], ...openingsRedesignMessages[locale],
+  ...progressRedesignMessages[locale], ...playRedesignMessages[locale],
+}]))
+
 export const messages = {
-  'pt-BR': { ...ptMessages, ...musicMessages['pt-BR'], ...visualMessages['pt-BR'], ...openingPracticeMessages['pt-BR'] },
-  de: { ...deMessages, ...musicMessages.de, ...visualMessages.de, ...openingPracticeMessages.de },
+  'pt-BR': { ...ptMessages, ...musicMessages['pt-BR'], ...visualMessages['pt-BR'], ...openingPracticeMessages['pt-BR'], ...redesign['pt-BR'] },
+  de: { ...deMessages, ...musicMessages.de, ...visualMessages.de, ...openingPracticeMessages.de, ...redesign.de },
   en: {
     'today.dueShort': '{count} to review',
     'today.freshShort': '{count} new',
@@ -194,7 +203,7 @@ export const messages = {
     'opening.missing': 'Opening not found.', 'opening.back': 'Back to the library',
     'opening.pick': 'Daily discovery: every line earns double XP today.',
     'opening.train': 'Train', 'opening.explore': 'Explore', 'opening.generate': 'Generate tree',
-    'opening.add': 'Add to my repertoire', 'opening.remove': 'Remove from my repertoire',
+    'opening.add': 'Add to my openings', 'opening.remove': 'Remove from my openings',
     'opening.added': 'Added to your repertoire: {name}.', 'opening.undo': 'Undo',
     'opening.ratingResults': 'Results by Elo rating', 'opening.wdlEmpty': 'Not measured yet.',
     'opening.wdlTitle': '{win} wins, {draw} draws, {loss} losses in {games} games',
@@ -245,6 +254,7 @@ export const messages = {
     'insights.start': 'Practice a position',
     'insights.method': 'First attempt per position or variation each day. A success means no mistake and no hint.',
     ...visualMessages.en,
+    ...redesign.en,
   },
   fr: {
     'today.dueShort': '{count} à revoir',
@@ -411,7 +421,7 @@ export const messages = {
     'opening.missing': 'Ouverture introuvable.', 'opening.back': 'Retour à la bibliothèque',
     'opening.pick': "Découverte du jour : chaque variante rapporte le double aujourd'hui.",
     'opening.train': "S'entraîner", 'opening.explore': 'Explorer', 'opening.generate': "Générer l'arbre",
-    'opening.add': 'Ajouter à mon répertoire', 'opening.remove': 'Retirer de mon répertoire',
+    'opening.add': 'Ajouter à mes ouvertures', 'opening.remove': 'Retirer de mes ouvertures',
     'opening.added': 'Ouverture ajoutée à ton répertoire : {name}.', 'opening.undo': 'Annuler',
     'opening.ratingResults': 'Résultats par tranche Elo', 'opening.wdlEmpty': 'Pas encore mesuré.',
     'opening.wdlTitle': '{win} victoires, {draw} nulles, {loss} défaites sur {games} parties',
@@ -462,6 +472,7 @@ export const messages = {
     'insights.start': 'Faire un exercice',
     'insights.method': 'Première tentative par position ou variante chaque jour. Une réussite est sans erreur ni indice.',
     ...visualMessages.fr,
+    ...redesign.fr,
   },
   es: {
     'today.dueShort': '{count} para repasar',
@@ -628,7 +639,7 @@ export const messages = {
     'opening.missing': 'Apertura no encontrada.', 'opening.back': 'Volver a la biblioteca',
     'opening.pick': 'Descubrimiento diario: cada línea otorga el doble de XP hoy.',
     'opening.train': 'Entrenar', 'opening.explore': 'Explorar', 'opening.generate': 'Generar árbol',
-    'opening.add': 'Añadir a mi repertorio', 'opening.remove': 'Quitar de mi repertorio',
+    'opening.add': 'Añadir a mis aperturas', 'opening.remove': 'Quitar de mis aperturas',
     'opening.added': 'Apertura añadida a tu repertorio: {name}.', 'opening.undo': 'Deshacer',
     'opening.ratingResults': 'Resultados por rango de Elo', 'opening.wdlEmpty': 'Aún no medido.',
     'opening.wdlTitle': '{win} victorias, {draw} tablas, {loss} derrotas en {games} partidas',
@@ -679,6 +690,7 @@ export const messages = {
     'insights.start': 'Practicar una posición',
     'insights.method': 'Primer intento por posición o variante cada día. Un acierto no tiene errores ni pistas.',
     ...visualMessages.es,
+    ...redesign.es,
   },
 }
 

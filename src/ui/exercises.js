@@ -8,57 +8,52 @@ import { chooseTrainingPuzzle, derivePuzzleTraining, needsPuzzleGuidance, traini
 import { CHALLENGE_STAGES } from '../core/challenges.js'
 import * as sound from './sound.js'
 import { showPromotion } from './promotion.js'
+import { scene } from './kit.js'
 
 const THEMES = ['fork', 'pin', 'hangingPiece', 'defensiveMove', 'mateIn1', 'mateIn2', 'promotion', 'endgame', 'skewer', 'discoveredAttack']
 const EXTRA_MODES = ['mate1-series', 'mate1-timed']
 const SKILL_MODES = ['mixed', 'attack', 'tactics', 'defense', 'technique']
 const ART = {
-  mixed: 'skill-mixed',
-  attack: 'skill-attack',
-  tactics: 'skill-tactics',
-  defense: 'skill-defense',
-  technique: 'skill-technique',
-  themes: 'skill-motifs',
-  mate1: 'advanced-warmup',
-  'mate1-series': 'advanced-series',
-  'mate1-timed': 'advanced-timed',
-  rush: 'advanced-rush',
-  arena: 'advanced-arena',
+  mixed: 'mixed', attack: 'attack', tactics: 'tactics', defense: 'defense', technique: 'technique', themes: 'motifs',
+  mate1: 'mate1', 'mate1-series': 'series', 'mate1-timed': 'timed', rush: 'rush', arena: 'arena',
 }
-const CHEVRON = '<svg class="exercise-tile-arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 4 4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+// 1 colour per choice, kept on its game screen.
+const HUE = {
+  mixed: 'amber', attack: 'coral', tactics: 'violet', defense: 'blue', technique: 'green', themes: 'amber',
+  mate1: 'violet', 'mate1-series': 'coral', 'mate1-timed': 'blue', rush: 'green', arena: 'violet',
+}
 
-function mountHub(host, { t, setActions }) {
+function mountHub(host, { t, game, state, setActions }) {
+  const solved = game?.derive().counters.puzzlesSolved ?? 0
+  const count = new Intl.NumberFormat(state.settings.locale).format(solved)
   function card(key, { href = `#/exercises/${key}`, title = t(`mode.${key}`), summary = t(`mode.${key}.summary`) } = {}) {
-    return `<a class="exercise-illustrated-tile" href="${href}">
-      <img class="exercise-cover" src="/art/${ART[key]}.webp" data-art="${ART[key]}" alt="" decoding="async">
-      <span class="exercise-tile-copy"><span><strong>${title}</strong><small>${summary}</small></span>${CHEVRON}</span>
+    return `<a class="exercise-tile" data-hue="${HUE[key]}" href="${href}">
+      ${scene(ART[key], 'exercise-tile-art')}
+      <span class="exercise-tile-copy"><strong>${title}</strong><small>${summary}</small></span>
     </a>`
   }
   host.innerHTML = `
-    <div class="exercise-landing exercise-visual-landing">
-      <h1 class="exercise-landing-title">${t('exercises.title')}</h1>
-      <section class="exercise-warmup" aria-labelledby="exercise-warmup">
-        <div class="exercise-warmup-copy">
-          <span class="exercise-warmup-label">${t('exercises.warmup')}</span>
-          <h2 id="exercise-warmup">${t('mode.mate1')}</h2>
-          <p>${t('mode.mate1.summary')}</p>
-          <a class="cta primary" href="#/exercises/mate1">${t('exercises.playOne')}</a>
-        </div>
-        <span class="exercise-warmup-photo"><img class="exercise-warmup-art" src="/art/${ART.mate1}.webp" alt="" decoding="async"></span>
+    <div class="exercise-choices x-stack">
+      <h1 class="x-visually-hidden">${t('exercises.title')}</h1>
+      <section class="exercise-warm" data-hue="violet" aria-labelledby="exercise-warmup">
+        ${scene(ART.mate1, 'exercise-warm-art')}
+        <h2 id="exercise-warmup">${t('mode.mate1')}</h2>
+        <p>${t('rd.progress.warmup')}</p>
+        <a class="x-btn x-btn-primary x-btn-big" href="#/exercises/mate1">${t('exercises.playOne')}</a>
       </section>
       <section aria-labelledby="exercise-skills">
-        <h2 id="exercise-skills">${t('exercises.skills')}</h2>
-        <div class="exercise-illustrated-grid">
+        <header class="x-head"><h2 class="x-title" id="exercise-skills">${t('rd.progress.skills')}</h2><span class="x-note x-num">${t(solved === 1 || (solved === 0 && state.settings.locale === 'fr') ? 'rd.progress.solvedOne' : 'rd.progress.solved', { count })}</span></header>
+        <div class="exercise-tiles exercise-skills">
           ${SKILL_MODES.map((key) => card(key)).join('')}
-          ${card('themes', { title: t('exercises.patterns'), summary: t('exercises.patternsSummary') })}
+          ${card('themes', { title: t('exercises.patterns'), summary: t('rd.progress.motifs', { count: THEMES.length }) })}
         </div>
       </section>
       <section aria-labelledby="exercise-challenges">
-        <h2 id="exercise-challenges">${t('exercises.advanced')}</h2>
-        <div class="exercise-illustrated-grid exercise-advanced-grid">
+        <h2 class="x-title" id="exercise-challenges">${t('rd.progress.timed')}</h2>
+        <div class="exercise-tiles exercise-challenges">
           ${EXTRA_MODES.map((key) => card(key)).join('')}
           ${card('rush', { href: '#/rush', title: 'XChess Rush', summary: t('exercises.rushSummary') })}
-          ${card('arena', { href: '#/arena', title: t('arena.title'), summary: t('arena.summary') })}
+          ${card('arena', { href: '#/arena', title: t('arena.title'), summary: t('rd.progress.arena') })}
         </div>
       </section>
       <p class="exercise-credit">${t('exercises.source')}</p>
@@ -70,16 +65,10 @@ function mountHub(host, { t, setActions }) {
 
 function mountThemes(host, { t, setActions }) {
   host.innerHTML = `
-    <div class="exercise-motifs">
-      <header class="exercise-head exercise-toolbar">
-        <div class="exercise-identity">
-          <a class="exercise-back" href="#/exercises" aria-label="${t('exercises.back')}"><span aria-hidden="true">←</span></a>
-          <h1 class="exercise-title">${t('exercises.patterns')}</h1>
-        </div>
-      </header>
-      <p class="exercise-motifs-intro">${t('exercises.patternsSummary')}</p>
+    <div class="exercise-motifs x-stack" data-hue="amber">
+      <header><h1 class="x-title">${t('exercises.patterns')}</h1><p class="x-note">${t('exercises.patternsSummary')}</p></header>
       <div class="exercise-motifs-grid">
-        ${THEMES.map((key) => `<a href="#/exercises/theme/${key}"><span>${t(`theme.${key}`)}</span>${CHEVRON}</a>`).join('')}
+        ${THEMES.map((key) => `<a href="#/exercises/theme/${key}"><strong>${t(`theme.${key}`)}</strong><small>${t(`themeHint.${key}`)}</small></a>`).join('')}
       </div>
     </div>
   `
@@ -168,16 +157,14 @@ export async function mount(host, ctx) {
   }
   const { state, game, savePuzzleAttempt, setActions } = ctx
   const selectionMode = mode.startsWith('mate1') || theme === 'mateIn1' ? 'mate1' : mode === 'theme' ? 'mixed' : mode
-  const modeArt = ART[mode === 'theme' ? (selectionMode === 'mate1' ? 'mate1' : 'themes') : mode]
-  const backLink = mode === 'theme' ? '#/exercises/themes' : '#/exercises'
-  const backLabel = t(mode === 'theme' ? 'exercises.patterns' : 'exercises.back')
+  const modeKey = mode === 'theme' ? (selectionMode === 'mate1' ? 'mate1' : 'themes') : mode
   const challengePool = challengeStage ? puzzlesPack.puzzles.filter((puzzle) => puzzle.rating >= challengeStage.min && puzzle.rating <= challengeStage.max) : puzzlesPack.puzzles
   let guided = false
   host.classList.add('board-screen', 'exercise-screen')
   host.innerHTML = `
-    <div class="exercise-page exercise-visual-run">
+    <div class="exercise-page" data-hue="${HUE[modeKey]}">
       <header class="exercise-head exercise-toolbar">
-        <div class="exercise-identity"><a class="exercise-back" href="${backLink}" aria-label="${backLabel}" title="${backLabel}"><span aria-hidden="true">←</span></a><h1 class="exercise-title">${mode === 'theme' ? t(`theme.${theme}`) : challengeStage ? `${t(`mode.${mode}`)} · ${t(`path.stage.${challengeStage.id}`)}` : t(`mode.${mode}`)}</h1></div>
+        <div class="exercise-identity"><h1 class="exercise-title">${mode === 'theme' ? t(`theme.${theme}`) : challengeStage ? `${t(`mode.${mode}`)} · ${t(`path.stage.${challengeStage.id}`)}` : t(`mode.${mode}`)}</h1></div>
         <div class="exercise-run-meta"><span class="exercise-record" ${EXTRA_MODES.includes(mode) ? '' : 'hidden'}>${t('exercises.bestRecord', { count: state.settings[mode === 'mate1-series' ? 'mate1SeriesBest' : 'mate1TimedBest'] || 0 })}</span><span class="exercise-timer mono" ${mode === 'mate1-timed' ? '' : 'hidden'}>3:00</span><p class="exercise-score mono" aria-live="polite">${t('exercises.score', { solved: 0, played: 0 })}</p></div>
       </header>
       <div class="drill-host exercise-stage">
@@ -185,7 +172,7 @@ export async function mount(host, ctx) {
           <div class="board-frame"><div class="cg-wrap board"></div><div class="promotion-choices" role="dialog" aria-modal="true" hidden aria-label="${t('exercises.promotion')}"></div></div>
         </section>
         <section class="drill-info exercise-info">
-          <img class="exercise-session-art" src="/art/${modeArt}.webp" data-art="${modeArt}" alt="" decoding="async">
+          ${scene(ART[modeKey], 'exercise-session-art')}
           <p class="exercise-rating exercise-detail"></p>
           <h2 class="exercise-prompt"></h2>
           <p class="feedback" data-tone="neutral" role="status">${t('exercises.yourTurn')}</p>

@@ -36,3 +36,44 @@
   .coach-grid { grid-template-columns: minmax(0, 1fr); }
   .coach-board { width: min(100%, 395px); justify-self: center; }
 }
+
+/* The coach beside a board. --cp is the charter colour of the family. */
+.coach-panel { --cp: var(--amber); display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-width: 0; padding: 6px 10px; border-radius: 14px; background: var(--surface); }
+.coach-panel[data-coach='volt'] { --cp: var(--coral-t); }
+.coach-panel[data-coach='basalte'] { --cp: var(--green-t); }
+.coach-panel[data-coach='nox'] { --cp: var(--violet-t); }
+.coach-panel[data-coach='silex'] { --cp: var(--blue-t); }
+.coach-panel:not(:has(.coach-streak)) { grid-template-columns: 64px minmax(0, 1fr); }
+.coach-panel p { margin: 0; }
+.coach-copy > .coach-panel { width: 100%; padding: 0; background: none; }
+.coach-copy > .coach-panel .coach-lead { max-width: none; font-size: .95rem; line-height: 1.3; color: var(--ink); }
+.coach-panel .coach-feedback { font-size: .9rem; line-height: 1.3; }
+.coach-portrait { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; }
+.coach-bubble { position: relative; display: grid; align-content: safe center; gap: 2px; min-width: 0; padding: 7px 11px; border: 1px solid #54545f; border-radius: 11px; background: var(--raise); }
+.coach-bubble::before { content: ''; position: absolute; top: calc(50% - 5px); left: -6px; width: 9px; height: 9px; border: solid; border-color: inherit; border-width: 0 0 1px 1px; background: inherit; transform: rotate(45deg); }
+.coach-panel[data-mood='frustrated'] .coach-bubble { border-color: var(--bad); }
+.coach-panel[data-mood='pleased'] .coach-bubble { border-color: var(--green); }
+.coach-panel[data-mood='celebration'] .coach-bubble { border-color: var(--amber); background: var(--amber-d); }
+.coach-meta { color: var(--cp); font-size: .75rem; font-weight: 700; line-height: 1.2; }
+.coach-title { font-size: 1rem; font-weight: 750; line-height: 1.2; overflow-wrap: anywhere; }
+.coach-streak { display: grid; min-width: 58px; grid-template-columns: repeat(3, 8px); justify-content: center; gap: 4px; color: var(--muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
+.coach-streak span { grid-column: 1 / -1; justify-self: center; text-align: center; line-height: 1.15; white-space: nowrap; }
+.coach-streak i { width: 8px; height: 8px; border-radius: 50%; background: #54545f; }
+.coach-streak i.lit { background: var(--amber); }
+.coach-panel[data-mood='celebration'] .coach-portrait { animation: coach-pop .4s ease; }
+@keyframes coach-pop { 40% { transform: translateY(-5px) scale(1.06); } }
+
+/* First opening on a small phone: the navigation gives its room to the board (the screen has its own way back). */
+@media (max-width: 600px) and (max-height: 700px), (max-width: 860px) and (max-height: 540px) and (orientation: landscape) {
+  body:has(.coach-opening) #nav { display: none; }
+  .app-work:has(> #view > .coach-opening) { --tabbar-h: 0px; }
+  .app-work:has(> #view > .coach-opening) > #view { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .coach-copy > .coach-panel .coach-meta { display: none; }
+}
+@media (max-width: 600px) and (max-height: 700px) {
+  #view > .coach-opening { --board-limit: calc(100dvh - 372px - var(--safe-top)); }
+  #view .coach-opening .coach-board { padding: 4px; }
+}
+@media (max-width: 860px) and (max-height: 540px) and (orientation: landscape) {
+  #view > .coach-opening { --board-limit: calc(100dvh - 168px - var(--safe-top)); }
+}
