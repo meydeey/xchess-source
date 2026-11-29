@@ -5,41 +5,57 @@
 import { statusOf, localDateStr, DAY } from './srs.js'
 
 // ---------- statistiques d'une ouverture ----------
+export function practiceStats (progress = {}) {
+  let runs = 0
+  let measuredRuns = 0
+  let flawless = 0
+  for (const entry of Object.values(progress)) {
+    const count = entry?.runs
+    if (!Number.isSafeInteger(count) || count <= 0) continue
+    runs += count
+    // Older entries have a volume, but no cumulative record of flawless passes.
+    const clean = entry.flawless
+    if (!Number.isSafeInteger(clean) || clean < 0 || clean > count) continue
+    measuredRuns += count
+    flawless += clean
+  }
+  return { runs, measuredRuns, flawless, successRate: measuredRuns ? flawless / measuredRuns : null }
+}
+
+export function comparePracticeStats (a, b, sortBy) {
+  const byVolume = b.runs - a.runs
+  if (sortBy !== 'success') return byVolume
+  return (b.successRate ?? -1) - (a.successRate ?? -1) || byVolume
+}
+
 // openingStats(lines, progress) : lines = sortie de linesFromTree pour CETTE ouverture ; progress =
 // la tranche de progression de cette même ouverture ({ [lineId]: entrée }, format 14.6/srs.js).
-// `flawless` peut manquer sur une entrée créée avant ce chantier (rétrocompatibilité) : traité comme
-// 0, jamais comme une erreur.
 export function openingStats (lines = [], progress = {}) {
-  let runs = 0
-  let flawless = 0
   let mastered = 0
   let learning = 0
   let review = 0
   let fresh = 0
   for (const line of lines) {
-    const p = progress[line.id]
-    if (!p) { fresh++; continue }
-    runs += p.runs || 0
-    flawless += p.flawless || 0
     const status = statusOf(progress, line.id)
     if (status === 'mastered') mastered++
     else if (status === 'learning') learning++
     else if (status === 'review') review++
+    else if (status === 'new') fresh++
   }
-  return { runs, flawless, successRate: runs ? flawless / runs : null, mastered, learning, review, fresh, total: lines.length }
+  return { ...practiceStats(progress), mastered, learning, review, fresh, total: lines.length }
 }
 
-// aggregateStats(list) : somme plusieurs openingStats (une par ouverture du répertoire) en un seul
-// total, avec un taux de réussite recalculé sur les compteurs bruts (jamais une moyenne de taux, qui
-// pondérerait mal les ouvertures peu jouées).
+// aggregateStats(list) : somme les compteurs des ouvertures et calcule un taux pondéré par les
+// passages mesurés.
 export function aggregateStats (list = []) {
   const sum = (key) => list.reduce((s, o) => s + (o[key] || 0), 0)
-  const runs = sum('runs')
+  const measuredRuns = sum('measuredRuns')
   const flawless = sum('flawless')
   return {
-    runs,
+    runs: sum('runs'),
+    measuredRuns,
     flawless,
-    successRate: runs ? flawless / runs : null,
+    successRate: measuredRuns ? flawless / measuredRuns : null,
     mastered: sum('mastered'),
     learning: sum('learning'),
     review: sum('review'),

@@ -138,6 +138,10 @@
   text-underline-offset: .22em;
 }
 
+.home-session-openings { color: #f2efeb; font-size: .85rem; }
+.home-session-openings summary { min-height: 44px; padding: 11px 0; cursor: pointer; }
+.home-session-openings ul { margin: 0; padding-inline-start: 18px; }
+
 .home-activity-link,
 .home-repertoire-link:not([hidden]) {
   display: flex;

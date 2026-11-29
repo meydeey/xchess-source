@@ -1,14 +1,59 @@
 import { describe, test, expect } from 'bun:test'
-import { openingStats, aggregateStats, introducedTodayCount, globalStats } from '../src/core/stats.js'
+import { practiceStats, comparePracticeStats, openingStats, aggregateStats, introducedTodayCount, globalStats } from '../src/core/stats.js'
 import { recordRun, DAY, localDateStr } from '../src/core/srs.js'
 
 const now = new Date('2026-09-21T10:00:00').getTime()
 const lines = [{ id: 'l1' }, { id: 'l2' }, { id: 'l3' }]
 
+describe('practiceStats', () => {
+  test('no progress has no measured rate', () => {
+    expect(practiceStats()).toEqual({ runs: 0, measuredRuns: 0, flawless: 0, successRate: null })
+  })
+
+  test('legacy passes count towards volume only', () => {
+    expect(practiceStats({ l1: { runs: 5, lastErrors: 0 } }))
+      .toEqual({ runs: 5, measuredRuns: 0, flawless: 0, successRate: null })
+  })
+
+  test('the denominator includes measured lines with zero flawless passes', () => {
+    const stats = practiceStats({
+      clean: { runs: 9, flawless: 8 },
+      failed: { runs: 2, flawless: 0 },
+      legacy: { runs: 5 },
+    })
+    expect(stats).toEqual({ runs: 16, measuredRuns: 11, flawless: 8, successRate: 8 / 11 })
+  })
+
+  test('impossible flawless counts do not affect the measured rate', () => {
+    const stats = practiceStats({ l1: { runs: 5, flawless: null }, l2: { runs: 3, flawless: 4 } })
+    expect(stats).toEqual({ runs: 8, measuredRuns: 0, flawless: 0, successRate: null })
+  })
+})
+
+describe('comparePracticeStats', () => {
+  const entries = [
+    ['legacy', practiceStats({ l: { runs: 20 } })],
+    ['clean', practiceStats({ l: { runs: 2, flawless: 2 } })],
+    ['failed', practiceStats({ l: { runs: 10, flawless: 0 } })],
+    ['mixed', practiceStats({ l: { runs: 8, flawless: 7 } })],
+    ['sameRate', practiceStats({ l: { runs: 4, flawless: 4 } })],
+  ]
+
+  test('sorts by all passes, including unmeasured history', () => {
+    expect(entries.slice().sort(([, a], [, b]) => comparePracticeStats(a, b, 'runs')).map(([name]) => name))
+      .toEqual(['legacy', 'failed', 'mixed', 'sameRate', 'clean'])
+  })
+
+  test('sorts by rate, uses volume to break ties and puts unmeasured openings last', () => {
+    expect(entries.slice().sort(([, a], [, b]) => comparePracticeStats(a, b, 'success')).map(([name]) => name))
+      .toEqual(['sameRate', 'clean', 'mixed', 'failed', 'legacy'])
+  })
+})
+
 describe('openingStats', () => {
   test('répertoire de lignes sans aucune progression : tout neuf', () => {
     const s = openingStats(lines, {})
-    expect(s).toEqual({ runs: 0, flawless: 0, successRate: null, mastered: 0, learning: 0, review: 0, fresh: 3, total: 3 })
+    expect(s).toEqual({ runs: 0, measuredRuns: 0, flawless: 0, successRate: null, mastered: 0, learning: 0, review: 0, fresh: 3, total: 3 })
   })
 
   test('compte maîtrisées, en cours, à revoir et neuves séparément', () => {
@@ -36,16 +81,21 @@ describe('openingStats', () => {
     expect(s.successRate).toBeCloseTo(10 / 12, 10)
   })
 
-  test('entrée ancienne sans flawless : traitée comme 0, ne plante pas', () => {
+  test('legacy lines contribute their volume without a success rate', () => {
     const progress = { l1: { box: 2, due: 0, lastErrors: 0, runs: 5 } } // format d'avant ce chantier
     const s = openingStats(lines, progress)
     expect(s.flawless).toBe(0)
     expect(s.runs).toBe(5)
-    expect(s.successRate).toBe(0)
+    expect(s.successRate).toBeNull()
+  })
+
+  test('preserves practice from lines missing from the current tree', () => {
+    const s = openingStats([], { old: { runs: 5, flawless: 4 } })
+    expect(s).toMatchObject({ runs: 5, measuredRuns: 5, flawless: 4, successRate: 0.8, total: 0 })
   })
 
   test('aucune ligne : total et compteurs à 0, taux de réussite indéfini', () => {
-    expect(openingStats([], {})).toEqual({ runs: 0, flawless: 0, successRate: null, mastered: 0, learning: 0, review: 0, fresh: 0, total: 0 })
+    expect(openingStats([], {})).toEqual({ runs: 0, measuredRuns: 0, flawless: 0, successRate: null, mastered: 0, learning: 0, review: 0, fresh: 0, total: 0 })
   })
 })
 
@@ -53,8 +103,10 @@ describe('aggregateStats', () => {
   test('somme plusieurs ouvertures et recalcule le taux global sur les compteurs bruts', () => {
     const a = openingStats(lines, { l1: { box: 3, due: 0, lastErrors: 0, runs: 10, flawless: 10 } })
     const b = openingStats([{ id: 'm1' }], { m1: { box: 1, due: 0, lastErrors: 1, runs: 10, flawless: 0 } })
-    const agg = aggregateStats([a, b])
-    expect(agg.runs).toBe(20)
+    const legacy = openingStats([], { old: { runs: 5 } })
+    const agg = aggregateStats([a, b, legacy])
+    expect(agg.runs).toBe(25)
+    expect(agg.measuredRuns).toBe(20)
     expect(agg.flawless).toBe(10)
     expect(agg.successRate).toBeCloseTo(0.5, 10)
     expect(agg.total).toBe(4) // 3 lignes de a + 1 de b
@@ -62,7 +114,7 @@ describe('aggregateStats', () => {
   })
 
   test('liste vide : tout à 0, taux indéfini', () => {
-    expect(aggregateStats([])).toEqual({ runs: 0, flawless: 0, successRate: null, mastered: 0, learning: 0, review: 0, fresh: 0, total: 0 })
+    expect(aggregateStats([])).toEqual({ runs: 0, measuredRuns: 0, flawless: 0, successRate: null, mastered: 0, learning: 0, review: 0, fresh: 0, total: 0 })
   })
 })
 

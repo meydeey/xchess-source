@@ -19,7 +19,7 @@ const ART = {
   defense: 'skill-defense',
   technique: 'skill-technique',
   themes: 'skill-motifs',
-  mate1: 'advanced-series',
+  mate1: 'advanced-warmup',
   'mate1-series': 'advanced-series',
   'mate1-timed': 'advanced-timed',
   rush: 'advanced-rush',

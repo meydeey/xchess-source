@@ -47,6 +47,28 @@
 .lib-recommendation-copy strong { font-size: clamp(17px, 2.5vw, 24px); }
 .lib-recommendation-arrow { color: var(--accent); font-size: 1.5em; }
 
+.lib-guide h2 { margin: 0 0 6px; font-size: 1rem; }
+.lib-guide-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.lib-guide-choices button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 4px 9px 4px 4px;
+  border-radius: 9px;
+  text-align: left;
+  line-height: 1.2;
+}
+.lib-guide-choices img { flex: none; border-radius: 6px; object-fit: cover; }
+.lib-guide-choices button[aria-pressed="true"],
+.lib-categories button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.lib-page .lib-categories { align-self: flex-start; flex-wrap: wrap; border-radius: 9px; }
+.lib-page .lib-categories button { min-height: 44px; }
+
 .lib-page .lib-top { gap: 7px 12px; }
 
 .lib-page .lib-tabs {
@@ -130,20 +152,31 @@
 
 .lib-page .lib-difficulty button { min-height: 44px; }
 .lib-page .lib-table { border-radius: 12px; }
+.lib-table:not([data-personal="true"]) .lib-personal-sort,
+.lib-table[data-personal="true"] .lib-catalog-sort { display: none; }
+.lib-row .lib-col-name { display: flex; align-items: baseline; gap: 2px 8px; }
+.lib-opening-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lib-mobile-category { display: none; color: var(--muted); font-weight: 500; }
 
 @media (min-width: 641px) {
+  .lib-guide-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .lib-page .lib-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; }
   .lib-page .lib-search { width: 100%; }
   /* The virtual list owns the scroll area while the page keeps its natural height. */
-  .lib-page .lib-list { height: max(220px, calc(100dvh - 345px - var(--safe-top) - var(--tabbar-h, 0px) - env(safe-area-inset-bottom))); }
+  .lib-page .lib-list { height: max(220px, calc(100dvh - 410px - var(--safe-top) - var(--tabbar-h, 0px) - env(safe-area-inset-bottom))); }
+}
+
+@media (max-width: 1090px) {
+  .lib-mobile-category { display: inline; }
 }
 
 @media (max-width: 640px) {
-  .lib-page .lib-tabs button { flex: 1 1 28%; padding-inline: 4px; }
+  .lib-guide-choices [data-guide="classics"] { grid-column: 1 / -1; }
+  .lib-page .lib-tabs button { flex: 1 1 40%; padding-inline: 4px; }
   .lib-page .lib-tools { grid-template-columns: minmax(0, 1fr) auto; }
   .lib-page .lib-search { grid-column: 1; }
   .lib-page .lib-difficulty button { min-width: 33px; }
   .lib-page .lib-head { padding: 0 12px; }
   .lib-page .lib-sort { min-height: 44px; }
-  .lib-page .lib-list { height: max(240px, calc(100dvh - 320px - var(--tabbar-h) - env(safe-area-inset-bottom))); }
+  .lib-page .lib-list { height: max(240px, calc(100dvh - 420px - var(--tabbar-h) - env(safe-area-inset-bottom))); }
 }

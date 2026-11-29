@@ -45,47 +45,136 @@
   border-radius: 50%;
 }
 
-.challenge-banner[data-art='common'] { --challenge-banner: url('/art/rewards/banner-common.webp'); }
-.challenge-banner[data-art='rare'] { --challenge-banner: url('/art/rewards/banner-rare.webp'); --challenge-hue: 185deg; }
-.challenge-banner[data-art='epic'] { --challenge-banner: url('/art/rewards/banner-epic.webp'); --challenge-hue: 230deg; }
-.challenge-banner[data-art='legendary'] { --challenge-banner: url('/art/rewards/banner-legendary.webp'); }
-
-.path-intro.challenge-banner,
-.path-stage > .challenge-banner {
+.path-intro.challenge-banner {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: #171513;
-  color: #fffbf6;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px 24px;
+  padding: clamp(14px, 2vw, 20px);
+  border-color: color-mix(in srgb, var(--difficulty-color) 55%, var(--line));
+  background: linear-gradient(115deg, var(--surface) 26%, color-mix(in srgb, var(--difficulty-color) 18%, var(--surface)));
+  color: var(--ink);
 }
 
-.challenge-banner::before,
-.challenge-banner::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
-.challenge-banner::before {
-  background: var(--challenge-banner) right center / auto 127% no-repeat;
-  filter: hue-rotate(var(--challenge-hue, 0deg)) saturate(.82);
-}
-.challenge-banner::after {
-  background: linear-gradient(90deg, #171513 0%, #171513eb 46%, #1715131a 100%);
-}
+.path-banner-icon { width: clamp(54px, 8vw, 88px); height: auto; object-fit: contain; }
+.path-intro.challenge-banner h2 { margin-block: 2px; }
+.path-intro.challenge-banner p:not(.eyebrow) { color: var(--muted); }
+.path-intro.challenge-banner .cta { min-height: 44px; }
 
-.path-intro.challenge-banner {
-  align-content: center;
-  min-height: 148px;
+.path-group {
+  container-type: inline-size;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
 }
 
-.path-intro.challenge-banner > :not(.cta) { max-width: 32ch; }
-.path-intro.challenge-banner p:not(.eyebrow),
-.path-stage > .challenge-banner small { color: #e4d7c8; }
-
-.path-stage > .challenge-banner {
-  min-height: 100px;
-  padding: 12px 28% 12px 14px;
+.path-group-heading,
+.path-stage-heading,
+.path-quick-detail {
+  display: flex;
   flex-wrap: wrap;
-  border-radius: 10px;
+  gap: 4px 12px;
+  align-items: baseline;
 }
 
-.path-stage > .challenge-banner .path-complete { margin: 0; color: #efd1a6; }
+.path-group-heading h2 { font: 700 18px/1.3 var(--f-display); }
+.path-group-heading p,
+.path-stage-heading span { margin: 0; color: var(--muted); font-size: 13px; }
+
+.path-badges {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.path-badge {
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: start;
+  cursor: pointer;
+}
+
+.path-badge:is(:hover, [aria-current]) { border-color: var(--difficulty-color, var(--accent)); }
+.path-badge[aria-expanded='true'] {
+  border-color: var(--difficulty-color, var(--accent));
+  background: color-mix(in srgb, var(--difficulty-color, var(--accent)) 16%, var(--surface));
+}
+
+.path-medallion,
+.path-quick-icon { width: 34px; height: 34px; }
+.path-medallion { object-fit: contain; }
+.path-quick-icon {
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+#path-badge-quick-0 { --difficulty-color: #68c9ff; }
+#path-badge-quick-1 { --difficulty-color: #79e881; }
+#path-badge-quick-2 { --difficulty-color: #e497ff; }
+.path-quick-icon {
+  background: color-mix(in srgb, var(--difficulty-color) 15%, var(--surface));
+  color: var(--difficulty-color);
+}
+
+.path-badge-label { display: grid; gap: 1px; overflow-wrap: anywhere; line-height: 1.25; }
+.path-badge-label strong { font-size: 14px; }
+.path-badge-label small { color: var(--muted); font-size: 12px; }
+.path-badge[aria-current] small { color: var(--difficulty-color, var(--accent)); }
+.path-badge[data-complete] small { color: var(--good); }
+
+.path-badge > .nav-icon {
+  position: absolute;
+  inset-block-start: 9px;
+  inset-inline-end: 9px;
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+  transform: rotate(90deg);
+}
+.path-badge[aria-expanded='true'] > .nav-icon { color: var(--difficulty-color, var(--accent)); transform: rotate(-90deg); }
+
+.path-detail { padding: 12px; }
+.path-detail h3 { margin: 0; font: 700 16px/1.35 var(--f-display); }
+.path-quick-detail { justify-content: space-between; align-items: center; }
+.path-quick-detail .cta { min-height: 44px; }
+.path-stage-heading strong,
+.path-proof-complete { color: var(--good); font-size: 12px; }
+.path-detail .path-proofs > * { min-height: 44px; gap: 4px; font-size: 13px; overflow-wrap: anywhere; }
+.path-detail .path-proofs > div b { color: var(--muted); }
+.path-detail .path-proofs small { font-size: 12px; }
+
+@container (min-width: 430px) {
+  .path-badges { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@container (270px <= width < 430px) {
+  .path-badges-quick { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .path-badges-quick .path-badge { padding-inline: 8px; }
+  .path-badges-quick .path-badge-label strong { font-size: 13px; }
+}
+
+@container (min-width: 735px) {
+  .path-badges-stages { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+@media (max-width: 540px) {
+  .path-intro.challenge-banner { grid-template-columns: minmax(0, 1fr) auto; }
+  .path-intro.challenge-banner .cta { justify-self: start; }
+}
 
 .progress-metrics {
   display: grid;

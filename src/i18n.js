@@ -6,6 +6,7 @@ import { masteryMessages } from './i18n-mastery.js'
 import { boardMessages } from './i18n-board-themes.js'
 import { coachMessages } from './i18n-coach.js'
 import { musicMessages } from './i18n-music.js'
+import { openingPracticeMessages } from './i18n-opening-practice.js'
 import { visualMessages } from './i18n-visual.js'
 import { ptMessages } from './i18n-pt.js'
 import { deMessages } from './i18n-de.js'
@@ -26,8 +27,8 @@ export function deviceLocale() {
 }
 
 export const messages = {
-  'pt-BR': { ...ptMessages, ...musicMessages['pt-BR'], ...visualMessages['pt-BR'] },
-  de: { ...deMessages, ...musicMessages.de, ...visualMessages.de },
+  'pt-BR': { ...ptMessages, ...musicMessages['pt-BR'], ...visualMessages['pt-BR'], ...openingPracticeMessages['pt-BR'] },
+  de: { ...deMessages, ...musicMessages.de, ...visualMessages.de, ...openingPracticeMessages.de },
   en: {
     'today.dueShort': '{count} to review',
     'today.freshShort': '{count} new',
@@ -44,6 +45,7 @@ export const messages = {
     ...boardMessages.en,
     ...coachMessages.en,
     ...musicMessages.en,
+    ...openingPracticeMessages.en,
     ...progressMessages.en,
     ...trainingMessages.en,
     ...gameMessages.en,
@@ -260,6 +262,7 @@ export const messages = {
     ...boardMessages.fr,
     ...coachMessages.fr,
     ...musicMessages.fr,
+    ...openingPracticeMessages.fr,
     ...progressMessages.fr,
     ...trainingMessages.fr,
     ...gameMessages.fr,
@@ -476,6 +479,7 @@ export const messages = {
     ...boardMessages.es,
     ...coachMessages.es,
     ...musicMessages.es,
+    ...openingPracticeMessages.es,
     ...progressMessages.es,
     ...trainingMessages.es,
     ...gameMessages.es,

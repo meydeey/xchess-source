@@ -20,9 +20,36 @@
 #view .explain-card .explain-continue { grid-area: 1 / 2; }
 
 #view :is(.training-screen, .session-screen) .drill-info .explain-card { order: -4; }
-#view .training-screen .drill-info .drill-next { order: -3; }
 #view .session-screen .drill-info .session-actions,
 #view .training-screen .drill-info .training-actions { order: -2; }
+
+#view .training-screen .train-board-actions {
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+}
+
+#view .training-screen .train-board-actions :is(.btn-next, .train-auto-next) {
+  min-width: 44px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+
+#view .training-screen .train-auto-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+#view .training-screen .train-auto-next input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
 
 #view .exercise-stage :is(.exercise-prompt, .exercise-actions),
 #view .arena-stage :is(.arena-status, .arena-actions) { order: -2; }
@@ -42,7 +69,7 @@
     gap: clamp(12px, 2vw, 20px);
   }
 
-  #view :is(.training-screen, .session-screen, .exercise-screen, .arena-screen) :is(.drill-host, .pane[data-pane='explore']) :is(.board-frame, .board-foot) {
+  #view :is(.training-screen, .session-screen, .exercise-screen, .arena-screen) :is(.drill-host, .pane[data-pane='explore']) :is(.board-frame, .board-foot, .train-board-actions) {
     width: 100%;
     min-width: 0;
   }
@@ -97,6 +124,7 @@
 
   #view :is(.training-screen, .session-screen, .exercise-screen, .arena-screen) .board-col { --ipad-board-foot: 0px; gap: 6px; }
   #view :is(.training-screen, .session-screen, .exercise-screen, .arena-screen) .board-col:has(> .board-foot) { --ipad-board-foot: 34px; }
+  #view .training-screen .board-col:has(> .train-board-actions) { --ipad-board-foot: 84px; }
   #view :is(.training-screen, .session-screen, .exercise-screen, .arena-screen) .board-col .board-frame { flex: none; }
   #view :is(.training-screen, .session-screen, .exercise-screen, .arena-screen) .board-col .board-foot { min-height: 28px; }
   #view .coach-opening .coach-notation { line-height: 16px; margin-top: 8px; }
@@ -120,7 +148,7 @@
     min-height: 0;
   }
 
-  #view :is(.training-screen, .session-screen, .exercise-screen, .arena-screen) :is(.drill-host, .pane[data-pane='explore']) .board-col :is(.board-frame, .board-foot) {
+  #view :is(.training-screen, .session-screen, .exercise-screen, .arena-screen) :is(.drill-host, .pane[data-pane='explore']) .board-col :is(.board-frame, .board-foot, .train-board-actions) {
     width: min(100%, calc(100cqh - var(--ipad-board-foot)));
   }
   #view .coach-opening .home-lesson-grid .coach-board .board-frame { width: min(100%, calc(100cqh - var(--ipad-coach-note))); flex: none; }
@@ -214,7 +242,7 @@
   #view .arena-actions button { padding-inline: 5px; }
 
   #view :is(.training-screen, .session-screen, .exercise-screen, .arena-screen) .drill-host { gap: 8px; }
-  #view :is(.training-screen, .session-screen, .exercise-screen, .arena-screen) :is(.drill-host, .pane[data-pane='explore']) :is(.board-frame, .board-foot) {
+  #view :is(.training-screen, .session-screen, .exercise-screen, .arena-screen) :is(.drill-host, .pane[data-pane='explore']) :is(.board-frame, .board-foot, .train-board-actions) {
     width: min(100%, var(--board-limit, 100%));
     min-width: 0;
   }
@@ -226,4 +254,23 @@
   #view .board-screen .exercise-detail { order: -3; }
   #view .board-screen .explain-card { padding: 8px 10px; }
   #view .training-actions .primary { flex-grow: 1.4; }
+}
+.training-screen .train-heading {
+  display: flex;
+  align-items: center;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+}
+.train-opening { min-width: 0; flex: 1 1 135px; }
+.train-runs { margin: 2px 0 0; font-size: .75rem; }
+.training-screen .train-repertoire {
+  min-height: 44px;
+  padding: 4px 8px;
+  font-size: .78rem;
+  white-space: nowrap;
+}
+.train-repertoire[data-saved="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
 }

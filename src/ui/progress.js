@@ -2,11 +2,13 @@ import { selection, openings, catalogMeta } from '../data.js'
 import { statusOf } from '../core/srs.js'
 import { progressDays, sortEvents, TITLES } from '../core/game.js'
 import { buildSession } from '../core/session.js'
+import { CHALLENGE_STAGES } from '../core/challenges.js'
 import { resolveOpening, getCachedLines, escapeHtml } from './shared.js'
 import * as statsScreen from './stats.js'
-import { t } from '../i18n.js'
+import { resolveLocale, t } from '../i18n.js'
+import { pathDetailMessages } from '../i18n-challenges.js'
 import { ACHIEVEMENT_ICONS, TIER_ICONS } from './achievement-visuals.js'
-import { challengeArt, rankMedallion } from './reward-art.js'
+import { difficultyIcon, rankMedallion } from './reward-art.js'
 import '../visual-progress.css'
 
 const OVERVIEW_TABS = ['activity', 'memory']
@@ -52,20 +54,22 @@ export async function mount(host, ctx) {
       </div>
     `
     const content = host.querySelector('.progress-tab-content')
-    content.innerHTML = tab === 'memory' ? await memory(state, tr, locale) : activity(practice, tr, locale)
+    content.innerHTML = tab === 'memory' ? await memory(state, tr, locale) : activity(practice, tr, locale, ctx.recommendation())
   } else {
     host.innerHTML = `
       <div class="progress-page progress-detail-page">
         <header class="progress-detail-heading">
           <a class="progress-return" href="#/progress"><span aria-hidden="true">‹</span> ${tr('nav.progress')}</a>
-          <h1>${tr(`progress.${tab}`)}</h1>
+          <h1>${tr(tab === 'path' ? 'nav.challenges' : `progress.${tab}`)}</h1>
         </header>
         <div class="progress-body"></div>
       </div>
     `
     const body = host.querySelector('.progress-body')
-    if (tab === 'path') body.innerHTML = pathView(await ctx.getChallengePath(), await ctx.getMastery(), tr)
-    else if (tab === 'cards') body.innerHTML = cardsView(await ctx.getMastery(), tr, locale)
+    if (tab === 'path') {
+      body.innerHTML = pathView(await ctx.getChallengePath(), await ctx.getMastery(), tr, pathDetailMessages[resolveLocale(locale)])
+      body.addEventListener('click', togglePathBadge)
+    } else if (tab === 'cards') body.innerHTML = cardsView(await ctx.getMastery(), tr, locale)
     else if (tab === 'trophies') body.innerHTML = trophies(g, tr, locale)
     else if (tab === 'atlas') body.innerHTML = await atlas(ctx, tr)
     else {
@@ -100,14 +104,14 @@ function openingName(opening, locale) {
   return locale === 'fr' ? opening.name : opening.lichessName || opening.name
 }
 
-function activity(practice, tr, locale) {
+function activity(practice, tr, locale, recommendation) {
   const completed = practice.filter((event) => Number.isFinite(event.at) && (event.kind !== 'puzzle' || event.data?.result === 'solved'))
   const recent = sortEvents(completed).slice(-5).reverse()
   if (!recent.length) return `
     <div class="progress-empty">
       <h2>${tr('progress.activityEmpty')}</h2>
-      <p>${tr('coach.firstLead')}</p>
-      <a class="cta primary" href="#/first-opening">${tr('coach.firstStart')}</a>
+      <p>${tr('opening.firstPrompt')}</p>
+      <a class="cta primary" href="${recommendation ? `#/train/${encodeURIComponent(recommendation.id)}` : '#/library/selection'}">${tr(recommendation ? 'coach.firstStart' : 'nav.library')}</a>
     </div>
   `
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' })
@@ -161,35 +165,117 @@ async function memory(state, tr, locale) {
   `
 }
 
-function pathView(path, mastery, tr) {
-  const next = tr(`path.action.${path.next.kind}`)
+function pathView(path, mastery, tr, labels) {
   const quickLinks = ['#/exercises/mixed', '#/library', '#/exercises/mixed']
+  const quickIcons = ['exercises', 'library', 'challenges']
+  const quickActions = ['path.action.puzzle', 'nav.library', 'path.action.puzzle']
+  const quick = mastery.quickStart.steps.map((done, i) => ({
+    id: `quick-${i}`,
+    title: labels.quick[i],
+    icon: `<span class="path-quick-icon">${pathIcon(quickIcons[i])}</span>`,
+    status: done ? tr('path.complete') : labels.pending,
+    complete: done,
+    details: `<div class="path-quick-detail">
+      <h3>${tr(`mastery.quick.${i}`)}</h3>
+      <a class="cta" href="${quickLinks[i]}">${tr(quickActions[i])} <span aria-hidden="true">↗</span></a>
+    </div>`,
+  }))
+  const stages = path.stages.map((stage, index) => {
+    const current = index === path.focusIndex && !stage.complete
+    return {
+      id: stage.id,
+      title: tr(`path.stage.${stage.id}`),
+      depth: index + 1,
+      icon: difficultyIcon(index + 1, 'path-medallion'),
+      status: stage.complete ? tr('path.complete') : current ? tr('path.current') : `${stage.min}–${stage.max}`,
+      current,
+      complete: stage.complete,
+      details: pathStageDetails(stage, CHALLENGE_STAGES[index].distinctGames, tr, labels),
+    }
+  })
   return `
-    <section class="card mastery-quick">
-      <header><span aria-hidden="true">♙</span><div><h2>${tr('mastery.quickTitle')}</h2><p>${mastery.quickStart.complete ? tr('mastery.quickPlaque') : tr('mastery.quickPending', { count: mastery.quickStart.steps.filter(Boolean).length })}</p></div></header>
-      <ol>${mastery.quickStart.steps.map((done, i) => `<li class="${done ? 'done' : ''}"><span aria-hidden="true">${done ? '✓' : i + 1}</span><a href="${quickLinks[i]}"${done ? ` aria-label="${tr(`mastery.quick.${i}`)} : ${tr('path.complete')}"` : ''}>${tr(`mastery.quick.${i}`)}</a></li>`).join('')}</ol>
+    <section class="card path-intro challenge-banner" data-difficulty="${path.focusIndex + 1}">
+      <div>
+        <p class="eyebrow">${tr(path.focus.complete ? 'path.complete' : 'path.current')}</p>
+        <h2>${tr(`path.stage.${path.focus.id}`)}</h2>
+        <p>${tr(path.provisional ? 'path.provisional' : 'path.measured')}</p>
+      </div>
+      ${difficultyIcon(path.focusIndex + 1, 'path-banner-icon')}
+      <a class="cta primary" href="${path.next.href}">${tr(`path.action.${path.next.kind}`)} <span aria-hidden="true">↗</span></a>
     </section>
-    <section class="card path-intro challenge-banner" data-art="${challengeArt(path.focus.id)}">
-      <p class="eyebrow">${tr('path.current')}</p>
-      <h2>${tr(`path.stage.${path.focus.id}`)}</h2>
-      <p>${tr(path.provisional ? 'path.provisional' : 'path.measured')}</p>
-      <a class="cta primary" href="${path.next.href}">${next} ↗</a>
-    </section>
+    ${pathBadgeGroup('quick', tr('mastery.quickTitle'), quick, mastery.quickStart.complete ?
+      tr('mastery.quickPlaque') : tr('mastery.quickPending', { count: mastery.quickStart.steps.filter(Boolean).length }))}
+    ${pathBadgeGroup('stages', labels.stages, stages)}
     <p class="path-disclaimer">${tr('path.notElo')}</p>
-    <h2 class="path-section-title">${tr('mastery.longChallenges')}</h2>
-    <div class="path-stages">${path.stages.map((stage, index) => `
-      <article class="card path-stage${index === path.focusIndex ? ' current' : ''}${stage.complete ? ' mastered' : ''}">
-        <header class="challenge-banner" data-art="${challengeArt(stage.id)}">
-          <div><h2>${tr(`path.stage.${stage.id}`)}</h2><small>${tr('path.difficulty', stage)}</small></div>
-          ${stage.complete ? `<span class="path-complete">${tr('mastery.pathPlaque')}</span>` : ''}
-        </header>
-        ${stage.inherited ? `<p class="path-inherited">${tr('path.inherited')}</p>` : ''}
-        <div class="path-proofs">
-          <a href="#/exercises/mixed/${stage.id}"><b>${tr('path.puzzles')}</b><span>${tr('mastery.puzzleCount', { count: stage.puzzle.attempted, target: stage.count })}</span><span>${tr('path.wins', { wins: stage.puzzle.wins, target: stage.wins })}</span><small>${tr('path.categories', { count: stage.puzzle.categories, target: stage.categories })}</small></a>
-          <a href="#/session/go"><b>${tr('path.recall')}</b><span>${tr('path.lines', { count: Math.min(stage.recalled, stage.lines), target: stage.lines })}</span></a>
-          ${stage.games ? `<a href="#/games"><b>${tr('path.games')}</b><span>${tr('path.decisions', { count: Math.min(stage.replayed, stage.games), target: stage.games })}</span>${stage.id === 'expert' ? `<small>${tr('mastery.distinctGames', { count: Math.min(stage.distinctGames, 3), target: 3 })}</small>` : ''}</a>` : `<span class="path-foundation"><b>${tr('path.games')}</b><span>${tr('path.later')}</span></span>`}
-        </div>
-      </article>`).join('')}</div>
+  `
+}
+
+function pathIcon(id) {
+  return `<svg class="nav-icon" aria-hidden="true"><use href="#app-${id}"/></svg>`
+}
+
+function pathBadgeGroup(id, title, badges, status = '') {
+  return `<section class="path-group" aria-labelledby="path-group-${id}">
+    <div class="path-group-heading">
+      <h2 id="path-group-${id}">${title}</h2>
+      ${status ? `<p>${status}</p>` : ''}
+    </div>
+    <div class="path-badges path-badges-${id}">
+      ${badges.map((badge) => `<button class="path-badge" type="button" id="path-badge-${badge.id}"
+        aria-expanded="false" aria-controls="path-detail-${badge.id}"${badge.depth ? ` data-difficulty="${badge.depth}"` : ''}${badge.current ? ' aria-current="step"' : ''}${badge.complete ? ' data-complete' : ''}>
+        ${badge.icon}
+        <span class="path-badge-label"><strong>${badge.title}</strong><small>${badge.complete ? '<span aria-hidden="true">✓</span> ' : ''}${badge.status}</small></span>
+        ${pathIcon('chevron')}
+      </button>`).join('')}
+    </div>
+    ${badges.map((badge) => `<div class="card path-detail" id="path-detail-${badge.id}" role="region"
+      aria-labelledby="path-badge-${badge.id}" hidden>${badge.details}</div>`).join('')}
+  </section>`
+}
+
+function togglePathBadge(event) {
+  const button = event.target.closest('.path-badge')
+  if (!button) return
+  const group = button.closest('.path-group')
+  const expanded = group.querySelector('.path-badge[aria-expanded="true"]')
+  if (expanded) {
+    expanded.setAttribute('aria-expanded', 'false')
+    group.querySelector(`#${expanded.getAttribute('aria-controls')}`).hidden = true
+  }
+  if (button === expanded) return
+  button.setAttribute('aria-expanded', 'true')
+  group.querySelector(`#${button.getAttribute('aria-controls')}`).hidden = false
+}
+
+function pathStageDetails(stage, distinctTarget, tr, labels) {
+  return `
+    <header class="path-stage-heading">
+      <h3>${tr(`path.stage.${stage.id}`)}</h3>
+      <span>${tr('path.difficulty', stage)}</span>
+      ${stage.complete ? `<strong>${tr('mastery.pathPlaque')}</strong>` : ''}
+    </header>
+    ${stage.inherited ? `<p class="path-inherited">${tr('path.inherited')}</p>` : ''}
+    <div class="path-proofs">
+      <a href="#/exercises/mixed/${stage.id}">
+        <b>${tr('path.puzzles')} <span aria-hidden="true">↗</span></b>
+        <span>${tr('mastery.puzzleCount', { count: stage.puzzle.attempted, target: stage.count })}</span>
+        <span>${tr('path.wins', { wins: stage.puzzle.wins, target: stage.wins })}</span>
+        <span>${tr('path.categories', { count: stage.puzzle.categories, target: stage.categories })}</span>
+        <small>${labels.puzzles}</small>
+        ${stage.puzzle.passed ? `<strong class="path-proof-complete">✓ ${tr('path.complete')}</strong>` : ''}
+      </a>
+      <a href="#/session/go">
+        <b>${tr('path.recall')} <span aria-hidden="true">↗</span></b>
+        <span>${tr('path.lines', { count: Math.min(stage.recalled, stage.lines), target: stage.lines })}</span>
+        <small>${labels.recall}</small>
+      </a>
+      ${stage.games ? `<a href="#/games">
+        <b>${tr('path.games')} <span aria-hidden="true">↗</span></b>
+        <span>${tr('path.decisions', { count: Math.min(stage.replayed, stage.games), target: stage.games })}</span>
+        ${distinctTarget ? `<span>${tr('mastery.distinctGames', { count: Math.min(stage.distinctGames, distinctTarget), target: distinctTarget })}</span>` : ''}
+        <small>${labels.games}</small>
+      </a>` : `<div><b>${tr('path.games')}</b><small>${tr('path.later')}</small></div>`}
+    </div>
   `
 }
 

@@ -6,8 +6,9 @@ import './board-themes.css'
 import './visual-shell.css'
 import { platform } from './platform/index.js'
 import { createPersister } from './platform/persister.js'
-import { canonicalOpeningId } from './data.js'
+import { canonicalOpeningId, selection } from './data.js'
 import { eloToBand } from './core/metrics.js'
+import { suggestedOpening } from './core/opening-practice.js'
 import { deriveChallengePath } from './core/challenges.js'
 import { deriveMastery } from './core/mastery.js'
 import { JOURNAL_VERSION, exportJournal, importJournal, makeEvent, mergeEvents, migrationEvents, replayJournal } from './core/journal.js'
@@ -280,11 +281,16 @@ function navigate(hash, entryState) {
   }
   location.hash = hash
 }
+function recommendation(band) {
+  return suggestedOpening({ selection, band, progress: state.progress, repertoire: state.repertoire })
+}
 function makeCtx(route) {
+  const band = eloToBand(state.settings.elo, state.settings.eloSource)
   return {
     params: route.params,
     state,
-    band: eloToBand(state.settings.elo, state.settings.eloSource),
+    band,
+    recommendation: () => recommendation(band),
     saveSettings,
     saveRepertoire,
     saveProgress,
@@ -336,10 +342,12 @@ function applyShellLocale(route) {
   document.querySelector('#levelup .levelup-close').textContent = t(locale, 'continue')
   const bar = document.getElementById('app-context')
   if (route.name === 'today') {
-    const newPlayer = !state.repertoire.length && !Object.values(state.progress).some(lines => Object.keys(lines).length)
-    bar.innerHTML = `<a class="app-context-link" href="${newPlayer ? '#/first-opening' : '#/session'}">
+    const hasRepertoire = state.repertoire.length > 0
+    const nextOpening = !hasRepertoire && recommendation(eloToBand(state.settings.elo, state.settings.eloSource))
+    const href = hasRepertoire ? '#/session' : nextOpening ? `#/train/${encodeURIComponent(nextOpening.id)}` : '#/library/selection'
+    bar.innerHTML = `<a class="app-context-link" href="${href}">
       <span class="app-context-icon"><svg class="nav-icon" aria-hidden="true"><use href="#app-library"/></svg></span>
-      <span><small>${t(locale, newPlayer ? 'coach.italian' : 'today.session')}</small><strong>${t(locale, newPlayer ? 'shell.guided' : 'today.start')}</strong></span>
+      <span><small>${t(locale, hasRepertoire ? 'today.repertoireSession' : 'opening.recommended')}</small><strong>${t(locale, hasRepertoire ? 'today.start' : nextOpening ? 'opening.train' : 'nav.library')}</strong></span>
       <svg class="nav-icon context-chevron" aria-hidden="true"><use href="#app-chevron"/></svg>
     </a>`
   } else {

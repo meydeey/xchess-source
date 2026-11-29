@@ -20,20 +20,26 @@ function activityCard({ kind, label, title, description = '', action, href, prim
         <a class="${primary ? 'cta primary' : 'home-activity-link'}" href="${href}">
           <span>${escapeHtml(action)}</span><span aria-hidden="true">${primary ? '→' : '›'}</span>
         </a>
-        ${primary ? '<a class="home-repertoire-link" href="#/library/repertoire" hidden></a>' : ''}
+        ${primary ? '<div class="home-session-openings"></div><a class="home-repertoire-link" href="#/library/repertoire" hidden></a>' : ''}
       </div>
     </article>`
 }
 
 export async function mount(host, ctx) {
-  const { state, band, game, saveRepertoire, navigate, setActions, t } = ctx
+  const { state, band, game, saveRepertoire, navigate, setActions, t, recommendation } = ctx
   const locale = resolveLocale(state.settings.locale)
   const words = homeVisualMessages[locale]
-  const openingName = (opening) => escapeHtml(locale === 'fr' ? opening.name : opening.lichessName || opening.name)
+  const nameOf = (opening) => locale === 'fr' ? opening.name : opening.lichessName || opening.name
+  const openingName = (opening) => escapeHtml(nameOf(opening))
   const firstOpening = !state.repertoire.length && !Object.values(state.progress).some((lines) => Object.keys(lines).length)
-  const welcome = {
-    label: words.start, title: words.italian, description: words.guided,
-    action: words.firstMove, href: '#/first-opening',
+  const suggestion = !state.repertoire.length && recommendation()
+  const welcome = suggestion ? {
+    label: t(firstOpening ? 'coach.firstTitle' : 'opening.recommended'),
+    title: nameOf(suggestion), description: `${t(`side.${suggestion.side}`)} · ${t('opening.firstPrompt')}`,
+    action: t('opening.train'), href: `#/train/${encodeURIComponent(suggestion.id)}`,
+  } : {
+    label: '', title: t('today.starter'), description: t('today.starterDesc'),
+    action: t('nav.library'), href: '#/library/selection',
   }
   const preparing = {
     label: '', title: t('today.session'), description: t('today.preparing'),
@@ -53,7 +59,7 @@ export async function mount(host, ctx) {
     <div class="today home-visual">
       <h1 class="home-heading">${escapeHtml(words.home)}</h1>
       <div class="home-activities">
-        ${activityCard({ kind: 'opening', primary: true, ...(firstOpening ? welcome : preparing) })}
+        ${activityCard({ kind: 'opening', primary: true, ...(state.repertoire.length ? preparing : welcome) })}
         ${activityCard(exercises)}
         ${activityCard(library)}
       </div>
@@ -65,7 +71,7 @@ export async function mount(host, ctx) {
         <div class="home-progress-grid">
           <a class="home-level" href="#/progress/trophies"></a>
           <div class="home-path">
-            <h3>${escapeHtml(firstOpening ? words.firstPath : words.path)}</h3>
+            <h3>${escapeHtml(firstOpening ? t('opening.firstPath') : words.path)}</h3>
             <ol class="home-steps">
               ${['discover', 'recall', 'review'].map((step, i) => `
                 <li data-step="${step}"><span class="home-step-number" aria-hidden="true">${i + 1}</span>
@@ -75,7 +81,7 @@ export async function mount(host, ctx) {
           </div>
         </div>
       </section>
-      <div class="today-content">${firstOpening ? '' : `<p class="empty" role="status">${t('today.preparing')}</p>`}</div>
+      <div class="today-content">${state.repertoire.length ? `<p class="empty" role="status">${t('today.preparing')}</p>` : ''}</div>
     </div>
   `
   const content = host.querySelector('.today-content')
@@ -106,7 +112,7 @@ export async function mount(host, ctx) {
   const ids = [...new Set(needQuests ? [...repertoire, ...Object.keys(state.progress)] : repertoire)]
   const openingsById = new Map((await Promise.all(ids.map(async (id) => {
     const opening = resolveOpening(id, { selection, openings })
-    return opening && [id, { side: opening.side, ...await getCachedLines(opening) }]
+    return opening && [id, { opening, ...await getCachedLines(opening) }]
   }))).filter(Boolean))
   const session = buildSession({
     repertoire, linesByOpening: Object.fromEntries(repertoire.map((id) => [id, openingsById.get(id)?.lines])),
@@ -117,19 +123,19 @@ export async function mount(host, ctx) {
 
   if (needQuests && host.isConnected) {
     const path = await ctx.getChallengePath()
-    const rushPool = rushPositions([...openingsById].map(([openingId, { side, lines }]) => ({
-      openingId, side, lines, progress: state.progress[openingId] || {},
+    const rushPool = rushPositions([...openingsById].map(([openingId, { opening, lines }]) => ({
+      openingId, side: opening.side, lines, progress: state.progress[openingId] || {},
     })), now)
     if (host.isConnected) game.ensureQuests({
       dueCount: session.dueCount, newAvailable: session.newCount,
-      repertoireSides: [...new Set(repertoire.map((id) => openingsById.get(id)?.side).filter(Boolean))],
+      repertoireSides: [...new Set(repertoire.map((id) => openingsById.get(id)?.opening.side).filter(Boolean))],
       rushReady: rushPool.length >= RUSH.minPositions, challengeFocus: path.focus.id, personalDue: path.personalDue,
     })
   }
 
   if (!host.isConnected) return { destroy() {} }
 
-  if (!firstOpening) {
+  if (repertoire.length) {
     const card = host.querySelector('.home-activity-primary')
     const actionLink = card.querySelector('.cta')
     const repertoireLink = card.querySelector('.home-repertoire-link')
@@ -139,10 +145,8 @@ export async function mount(host, ctx) {
       t('today.minutesShort', { count: session.total }),
     ].filter(Boolean).join(' · ')
     const [label, title, description, href, action] = session.total
-      ? ['', t('today.session'), counts, '#/session/go', resume ? t('coach.resume') : t('today.start')]
-      : repertoire.length
-        ? [words.yourPace, t('today.repertoireReady'), t('today.repertoireReadyDesc'), '#/exercises', t('today.tryPuzzle')]
-        : ['', t('today.starter'), t('today.starterDesc'), '#/library', t('nav.library')]
+      ? ['', t('today.repertoireSession'), counts, '#/session/go', resume ? t('coach.resume') : t('today.start')]
+      : [words.yourPace, t('today.repertoireReady'), t('today.repertoireReadyDesc'), '#/exercises', t('today.tryPuzzle')]
 
     card.querySelector('.home-activity-label').textContent = label
     card.querySelector('h2').textContent = title
@@ -152,13 +156,18 @@ export async function mount(host, ctx) {
     actionLink.href = href
     actionLink.querySelector('span').textContent = action
 
-    if (!session.total && repertoire.length) {
-      repertoireLink.textContent = t('today.myRepertoire')
-      repertoireLink.hidden = false
-    }
+    repertoireLink.textContent = t('today.myRepertoire')
+    repertoireLink.hidden = false
     if (session.queue.length) {
       const currentPhase = session.queue[0].isNew ? 'discover' : 'review'
       host.querySelector(`[data-step="${currentPhase}"]`).setAttribute('aria-current', 'step')
+      const sessionOpenings = [...new Set(session.queue.map(({ openingId }) => openingId))]
+        .map((id) => openingsById.get(id).opening)
+      card.querySelector('.home-session-openings').innerHTML = `
+        <details>
+          <summary>${t('today.sessionOpenings')} (${sessionOpenings.length})</summary>
+          <ul>${sessionOpenings.map((opening) => `<li>${openingName(opening)} · ${t(`side.${opening.side}`)}</li>`).join('')}</ul>
+        </details>`
     }
   }
 

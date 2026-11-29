@@ -28,6 +28,13 @@ export function knownPrefixLength (line, lines, progress = {}) {
   return best
 }
 
+// Index du premier coup à jouer. En Découvrir, initialise le préfixe connu et laisse au moins
+// un demi-coup à jouer si toute la ligne était déjà connue via une variante plus longue.
+export function discoveryStartPly (phase, line, knownPrefix = 0) {
+  if (phase !== 'discover') return 0
+  return Math.max(0, Math.min(knownPrefix, line.moves.length - 1))
+}
+
 // phasesFor(status) : la suite de phases à jouer pour cette ligne (spec 15.1). 'new' (jamais jouée,
 // statusOf) : Découvrir puis Rappeler, enchaînés sur la même ligne. Tout le reste (une ligne due ou
 // ratée, l'appelant ne propose jamais ici une ligne qui n'est ni due ni neuve) : Réviser seul, coups

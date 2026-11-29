@@ -2,17 +2,21 @@
 // victoires/nulles/défaites par tranche, nombre de lignes, ma progression, et les 4 actions. La
 // génération locale de l'arbre (catalogue complet ou sélection pas encore générée, section 5 "mode
 // app", critère 10.4) vit dans generate.js ; cette fiche se contente de l'afficher.
-import { selection, openings, stats, canonicalOpeningId, catalogMeta } from '../data.js'
+import { selection, openings, stats, canonicalOpeningId, catalogMeta, categoryForOpening } from '../data.js'
 import { statusOf } from '../core/srs.js'
+import { practiceStats } from '../core/stats.js'
 import { openingMemory } from '../core/game.js'
 import { platform } from '../platform/index.js'
 import { runGeneration, mountGeneratePanel } from './generate.js'
+import { difficultyBadge } from './reward-art.js'
 import {
   resolveOpening,
   getCachedLines,
   BAND_ORDER,
   difficultyOf,
   escapeHtml,
+  bindRepertoireButton,
+  practiceRunsLabel,
 } from './shared.js'
 import '../opening-complexity.css'
 
@@ -36,10 +40,7 @@ function openingDifficulty(value, t, loading = false) {
   return `
     <div class="opening-difficulty-value">
       <strong>${t(`opening.difficulty.${value}`)}</strong>
-      <span class="opening-difficulty-score">${t('opening.difficultyScore', { value })}</span>
-      <span class="opening-difficulty-meter" aria-hidden="true">
-        ${Array.from({ length: 5 }, (_, index) => `<i${index < value ? ' class="filled"' : ''}></i>`).join('')}
-      </span>
+      ${difficultyBadge(value, t)}
     </div>
   `
 }
@@ -59,7 +60,7 @@ function wdlResults(seg, t, number) {
 }
 
 export async function mount(host, ctx) {
-  const { params, state, saveRepertoire, band, navigate, notify, game, t } = ctx
+  const { params, state, band, navigate, game, t } = ctx
   const locale = state.settings.locale
   const formatPercent = (value) => value == null ? '-' : new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(value)
   const number = new Intl.NumberFormat(locale)
@@ -71,10 +72,11 @@ export async function mount(host, ctx) {
   const openingName = locale === 'fr' ? opening.name : opening.lichessName || opening.name
   const openingId = canonicalOpeningId(opening.id)
   const indexedDifficulty = catalogMeta(opening.id)?.difficulty
-  const inRepertoire = () => state.repertoire.includes(openingId)
+  const category = categoryForOpening(opening)
+  const { runs } = practiceStats(state.progress[openingId])
 
   host.innerHTML = `
-    <p class="eyebrow"><a class="opening-library" href="#/library">${t('library.title')}</a> · ${opening.eco ? `${opening.eco} · ` : ''}${t(`side.${opening.side}`)}${opening.family ? ` · ${t(`family.${opening.family}`)}` : ''}</p>
+    <p class="eyebrow"><a class="opening-library" href="#/library">${t('library.title')}</a> · ${opening.eco ? `${opening.eco} · ` : ''}${t(`side.${opening.side}`)} · ${t(`opening.category.${category}`)}</p>
     <h1>${escapeHtml(openingName)}</h1>
     <p class="thesis mono">${opening.moves.map((m, i) => `${i % 2 === 0 ? `${i / 2 + 1}.` : ''}${m}`).join(' ')}</p>
     <div class="opening-difficulty">
@@ -90,6 +92,7 @@ export async function mount(host, ctx) {
     </div>
     <div class="generate-host" hidden></div>
     <p class="lines-line"></p>
+    <p class="opening-run-count muted">${practiceRunsLabel(t, number, runs)}</p>
     <section class="wdl-section"></section>
   `
   const difficultyBody = host.querySelector('.opening-difficulty-body')
@@ -106,31 +109,9 @@ export async function mount(host, ctx) {
     })
   }
 
-  const repertoireBtn = host.querySelector('.btn-repertoire')
-  const renderRepertoireBtn = () => {
-    repertoireBtn.textContent = t(inRepertoire() ? 'opening.remove' : 'opening.add')
-  }
-  renderRepertoireBtn()
-  // S'entraîner ajoute l'ouverture au répertoire (spec V2, L0 point 4), avec un message qui permet
-  // d'annuler ; Ajouter/Retirer relit l'état à chaque clic, jamais une valeur figée au montage.
-  host.querySelector('.btn-train').addEventListener('click', () => {
-    if (!inRepertoire()) {
-      saveRepertoire([...state.repertoire, openingId])
-      notify(t('opening.added', { name: openingName }), {
-        actionLabel: t('opening.undo'),
-        onAction: () => saveRepertoire(state.repertoire.filter((id) => id !== openingId)),
-      })
-    }
-    navigate(`#/train/${opening.id}`)
-  })
+  bindRepertoireButton(host.querySelector('.btn-repertoire'), ctx, openingId)
+  host.querySelector('.btn-train').addEventListener('click', () => navigate(`#/train/${opening.id}`))
   host.querySelector('.btn-explore').addEventListener('click', () => navigate(`#/train/${opening.id}/explore`))
-  repertoireBtn.addEventListener('click', () => {
-    const next = inRepertoire()
-      ? state.repertoire.filter((id) => id !== openingId)
-      : [...state.repertoire, openingId]
-    saveRepertoire(next) // met state.repertoire à jour tout de suite, avant l'écriture
-    renderRepertoireBtn()
-  })
 
   // Lance le panneau de génération (progression + Annuler, generate.js) et réagit à son issue :
   // succès -> accès direct à l'entraînement (critère 10.4) ; annulation ou échec -> le bouton

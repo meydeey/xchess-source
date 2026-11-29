@@ -1,8 +1,10 @@
-// Écran d'accueil : les 3 étages du catalogue (spec section 3) en onglets, et un tableau condensé
+// Bibliothèque : le catalogue et les ouvertures personnelles en onglets, avec un tableau condensé
 // (spec V2, L0 point 9) : 1 rangée = 1 ligne, colonnes alignées, en-têtes cliquables pour trier, camp
 // en contrôle segmenté. Le catalogue complet (3 815 entrées) reste fluide grâce à la liste virtualisée
 // de shared.js : seules les rangées visibles sont dans le DOM.
-import { selection, openings, stats, catalogMeta, canonicalOpeningId } from '../data.js'
+import { selection, openings, stats, catalogMeta, canonicalOpeningId, categoryForOpening } from '../data.js'
+import { OPENING_CATEGORIES, OPENING_GUIDES } from '../core/opening-practice.js'
+import { practiceStats } from '../core/stats.js'
 import { statusOf, localDateStr, DAY } from '../core/srs.js'
 import {
   bandStatsFor,
@@ -13,8 +15,9 @@ import {
   difficultyOf,
   escapeHtml,
   ELO_SOURCE_LABEL,
+  practiceRunsLabel,
 } from './shared.js'
-import { FIRST_OPENING_ID } from './first-opening.js'
+import { difficultyBadge } from './reward-art.js'
 import '../visual-library.css'
 
 const ROW_HEIGHT = 44
@@ -22,13 +25,18 @@ const ROW_HEIGHT = 44
 // pour la liste virtuelle. Même seuil que la mise en page mobile de src/style.css.
 const ROW_HEIGHT_MOBILE = 64
 const MOBILE_QUERY = '(max-width: 640px)'
-const TABS = ['selection', 'catalog', 'repertoire']
+const TABS = ['selection', 'catalog', 'repertoire', 'favorites']
+const selectionEntries = selection.map((opening) => ({ ...opening, tier: 'selection' }))
+const catalogEntries = openings.map((opening) => ({ ...opening, tier: 'catalog' }))
+const entriesById = new Map([...catalogEntries, ...selectionEntries].map((opening) => [opening.id, opening]))
+const defaultSort = (tab, guide) => ({ id: tab === 'favorites' ? 'runs' : guide === 'classics' ? 'classics' : 'score', dir: -1 })
+const GUIDE_ART = { classics: 'mixed', attack: 'attack', solidBlack: 'defense' }
 // Colonnes triables : `dir` = sens du 1er clic ; un 2e clic inverse.
 const COLUMNS = [
   { id: 'name', label: 'Ouverture', dir: 1 },
   { id: 'eco', label: 'ECO', dir: 1 },
   { id: 'side', label: 'Camp', dir: 1 },
-  { id: 'family', label: 'Famille', dir: 1 },
+  { id: 'category', label: 'Catégorie', dir: 1 },
   { id: 'difficulty', label: 'Difficulté', dir: 1, title: 'Learning load' },
   { id: 'score', label: 'Score', dir: -1, title: 'Score prudent dans ma tranche', extra: { id: 'games', label: 'Parties', dir: -1 } },
   { id: 'progress', label: 'Progression', dir: -1, title: 'Lignes maîtrisées sur le total' },
@@ -48,41 +56,57 @@ export function dueOf(lines, progress, inRepertoire, now = Date.now()) {
   return { rank: days, label: days === 1 ? 'demain' : `dans ${days} j` }
 }
 
-function dots(d, t) {
-  if (!d) return '<span class="lib-muted">-</span>'
-  return `<span class="lib-dots" aria-label="${t('library.dots', { value: d })}">${'●'.repeat(d)}<span class="lib-dots-off">${'○'.repeat(5 - d)}</span></span>`
-}
 function escapeAttr(s) {
   return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
 }
 
 export async function mount(host, ctx) {
-  const { params, state, band, navigate, saveSettings, setActions, t } = ctx
+  const { params, state, band, navigate, saveSettings, setActions, t, recommendation } = ctx
   const entryName = (entry) => state.settings.locale === 'fr' ? entry.name : entry.lichessName || entry.name
   const formatPercent = (value) => value == null ? '-' : new Intl.NumberFormat(state.settings.locale, { style: 'percent', maximumFractionDigits: 0 }).format(value)
   const formatGames = (value) => value == null ? '-' : new Intl.NumberFormat(state.settings.locale, { notation: 'compact', maximumFractionDigits: 1 }).format(value)
   const dueLabel = (due) => !due ? null : due.rank === 0 ? t('library.today') :
     due.rank === 1 ? t('library.tomorrow') : t('library.inDays', { days: due.rank })
-  const knowsItalian = Object.keys(state.progress[FIRST_OPENING_ID] || {}).length > 0
+  const suggestion = recommendation()
+  const number = new Intl.NumberFormat(state.settings.locale)
+  const practiceById = new Map(Object.entries(state.progress).map(([id, lines]) => [id, practiceStats(lines)]))
+  const favorites = [...practiceById.keys()].filter((id) => practiceById.get(id).runs > 0).map((id) => entriesById.get(id)).filter(Boolean)
+  const categoryCache = new Map()
+  function categoryOf(entry) {
+    if (!categoryCache.has(entry.id)) categoryCache.set(entry.id, categoryForOpening(entry))
+    return categoryCache.get(entry.id)
+  }
   const saved = history.state?.library
   let tab = saved?.tab ?? (TABS.includes(params.tab) ? params.tab : 'selection')
   let side = saved?.side ?? 'all'
+  let category = saved?.category ?? 'all'
+  let guide = saved ? saved.guide ?? null : tab === 'selection' && !params.q ? 'classics' : null
   let difficulty = saved?.difficulty ?? 'all'
-  let sort = saved?.sort ?? { id: 'score', dir: -1 }
+  let sort = saved?.sort ?? defaultSort(tab, guide)
+  const tabCounts = { selection: selection.length, catalog: openings.length, repertoire: state.repertoire.length, favorites: favorites.length }
   host.innerHTML = `
     <div class="lib-page">
       <h1 class="lib-page-title">${t('nav.library')}</h1>
-      <a class="lib-recommendation" href="${knowsItalian ? `#/opening/${FIRST_OPENING_ID}` : '#/first-opening'}" hidden>
+      ${suggestion ? `<a class="lib-recommendation" href="#/train/${encodeURIComponent(suggestion.id)}" hidden>
         <img src="/art/opening.webp" alt="" width="150" height="100" />
         <span class="lib-recommendation-copy">
-          <small>${t(knowsItalian ? 'coach.italianSequence' : 'coach.firstTitle')}</small>
-          <strong>${t('coach.italian')}</strong>
+          <small>${t('opening.recommended')} · ${t(`side.${suggestion.side}`)}</small>
+          <strong>${escapeHtml(entryName(suggestion))}</strong>
         </span>
         <span class="lib-recommendation-arrow" aria-hidden="true">›</span>
-      </a>
+      </a>` : ''}
+      <section class="lib-guide" aria-labelledby="lib-guide-title">
+        <h2 id="lib-guide-title">${t('library.chooseStyle')}</h2>
+        <div class="lib-guide-choices">
+          ${Object.keys(OPENING_GUIDES).map((id) => `<button type="button" data-guide="${id}" aria-pressed="false">
+            <img src="/art/skill-${GUIDE_ART[id]}.webp" width="36" height="36" alt="">
+            ${t(`library.guide.${id}`)}
+          </button>`).join('')}
+        </div>
+      </section>
       <div class="lib-top">
         <div class="tabs lib-tabs" role="tablist" aria-label="${t('library.catalogue')}">
-          ${TABS.map((tab) => `<button type="button" role="tab" data-tab="${tab}" aria-selected="false">${t(`library.tab.${tab}`)} (${tab === 'selection' ? selection.length : tab === 'catalog' ? openings.length : state.repertoire.length})</button>`).join('')}
+          ${TABS.map((id) => `<button type="button" role="tab" data-tab="${id}" aria-selected="false">${t(id === 'favorites' ? 'library.favorites' : `library.tab.${id}`)} (${number.format(tabCounts[id])})</button>`).join('')}
         </div>
         <details class="lib-rating-control">
           <summary>${t('library.myRating', { elo: state.settings.elo, source: ELO_SOURCE_LABEL[state.settings.eloSource], band: t(`band.${band}`) })}</summary>
@@ -92,6 +116,9 @@ export async function mount(host, ctx) {
             <button type="submit" class="primary">${t('library.applyRating')}</button>
           </form>
         </details>
+      </div>
+      <div class="lib-categories seg" role="group" aria-label="${t('opening.category')}">
+        ${['all', ...OPENING_CATEGORIES].map((key) => `<button type="button" data-category="${key}" aria-pressed="${category === key}">${t(key === 'all' ? 'library.all' : `opening.category.${key}`)}</button>`).join('')}
       </div>
       <div class="lib-tools">
         <input type="search" class="lib-search" placeholder="${t('library.searchShort')}" aria-label="${t('library.searchLabel')}" />
@@ -119,18 +146,24 @@ export async function mount(host, ctx) {
         <div class="lib-head">
           ${COLUMNS.map((c) => `
             <span class="lib-cell lib-col-${c.id}">
-              <button type="button" class="lib-sort" data-sort="${c.id}"${c.title ? ` title="${t(`library.${c.id}Hint`)}"` : ''}>${c.id === 'eco' ? 'ECO' : c.id === 'score' ? 'Score' : c.id === 'name' ? t('library.opening') : t(`library.${c.id}`)}</button>${c.extra ? ` · <button type="button" class="lib-sort" data-sort="${c.extra.id}">${t('library.games')}</button>` : ''}
+              <span${c.id === 'score' || c.id === 'progress' ? ' class="lib-catalog-sort"' : ''}>
+                <button type="button" class="lib-sort" data-sort="${c.id}"${c.title ? ` title="${t(`library.${c.id}Hint`)}"` : ''}>${c.id === 'eco' ? 'ECO' : c.id === 'score' ? 'Score' : c.id === 'name' ? t('library.opening') : t(`library.${c.id}`)}</button>${c.extra ? ` · <button type="button" class="lib-sort" data-sort="${c.extra.id}">${t('library.games')}</button>` : ''}
+              </span>
+              ${c.id === 'score' ? `<button type="button" class="lib-sort lib-personal-sort" data-sort="runs">${t('stats.runs')}</button>` : ''}
+              ${c.id === 'progress' ? `<button type="button" class="lib-sort lib-personal-sort" data-sort="success">${t('practice.cleanRate')}</button>` : ''}
             </span>`).join('')}
         </div>
         <div class="lib-list vlist"></div>
       </div>
     </div>
   `
-  const recommendation = host.querySelector('.lib-recommendation')
+  const recommendationEl = host.querySelector('.lib-recommendation')
   const searchEl = host.querySelector('.lib-search')
   const sideButtons = [...host.querySelectorAll('.f-side button')]
   const familyEl = host.querySelector('.f-family')
   const diffButtons = [...host.querySelectorAll('[data-difficulty]')]
+  const categoryButtons = [...host.querySelectorAll('[data-category]')]
+  const guideButtons = [...host.querySelectorAll('[data-guide]')]
   const countEl = host.querySelector('.lib-count')
   const emptyEl = host.querySelector('.lib-empty')
   const emptyMessage = emptyEl.querySelector('p')
@@ -145,14 +178,12 @@ export async function mount(host, ctx) {
   const metaCache = new Map()
 
   function entriesForTab() {
-    if (tab === 'selection') return selection.map((o) => ({ ...o, tier: 'selection' }))
+    if (tab === 'selection') return guide ? OPENING_GUIDES[guide].map((id) => entriesById.get(id)).filter(Boolean) : selectionEntries
+    if (tab === 'favorites') return favorites
     if (tab === 'repertoire') {
-      return state.repertoire
-        .map((id) => selection.find((o) => o.id === id) || openings.find((o) => o.id === id))
-        .filter(Boolean)
-        .map((o) => ({ ...o, tier: selection.some((s) => s.id === o.id) ? 'selection' : 'catalog' }))
+      return state.repertoire.map((id) => entriesById.get(id)).filter(Boolean)
     }
-    return openings.map((o) => ({ ...o, tier: 'catalog' }))
+    return catalogEntries
   }
 
   function matchesSearch(entry, q) {
@@ -161,6 +192,7 @@ export async function mount(host, ctx) {
     return hay.includes(q)
   }
   function matchesFilters(entry) {
+    if (category !== 'all' && categoryOf(entry) !== category) return false
     if (side !== 'all' && entry.side !== side) return false
     if (familyEl.value !== 'all' && entry.family !== familyEl.value) return false
     return true
@@ -173,7 +205,10 @@ export async function mount(host, ctx) {
       case 'name': return normalizeText(entryName(entry))
       case 'eco': return entry.eco ?? null
       case 'side': return entry.side
-      case 'family': return entry.family ?? null
+      case 'category': return t(`opening.category.${categoryOf(entry)}`)
+      case 'classics': return -OPENING_GUIDES.classics.indexOf(entry.id)
+      case 'runs': return practiceById.get(canonicalOpeningId(entry.id))?.runs ?? 0
+      case 'success': return practiceById.get(canonicalOpeningId(entry.id))?.successRate ?? null
       case 'difficulty': return meta?.difficulty ?? null
       case 'games': return bs?.games ?? null
       case 'progress': return meta ? meta.pct : null
@@ -187,12 +222,13 @@ export async function mount(host, ctx) {
     if (va == null || vb == null) return (va == null) - (vb == null)
     if (va < vb) return -sort.dir
     if (va > vb) return sort.dir
+    if (sort.id === 'success') return practiceById.get(b.id).runs - practiceById.get(a.id).runs
     return 0
   }
 
   function recompute() {
     const q = normalizeText(searchEl.value.trim())
-    recommendation.hidden = tab !== 'selection' || Boolean(q)
+    if (recommendationEl) recommendationEl.hidden = tab !== 'selection' || Boolean(q) || category !== 'all' || (guide !== null && guide !== 'classics')
     filtersEl.dataset.active = String(difficulty !== 'all' || side !== 'all' || familyEl.value !== 'all')
     const entries = entriesForTab()
     const matches = entries.filter((e) => matchesSearch(e, q) && matchesFilters(e))
@@ -202,16 +238,20 @@ export async function mount(host, ctx) {
       : t('library.count', { count: visible.length })
     const empty = !visible.length && (difficulty === 'all' || matches.every((e) => metaCache.has(e.id)))
     const emptyRepertoire = tab === 'repertoire' && !entries.length
+    const emptyFavorites = tab === 'favorites' && !entries.length
     emptyEl.hidden = !empty
     tableEl.hidden = empty
-    emptyMessage.textContent = empty ? t(emptyRepertoire ? 'library.emptyRepertoire' : 'library.noResults') : ''
-    emptyRepertoireLink.hidden = !emptyRepertoire
+    emptyMessage.textContent = empty ? t(emptyRepertoire ? 'library.emptyRepertoire' : emptyFavorites ? 'library.emptyFavorites' : 'library.noResults') : ''
+    emptyRepertoireLink.hidden = !(emptyRepertoire || emptyFavorites)
+    const activeCell = sortButtons.find((b) => b.dataset.sort === sort.id)?.closest('.lib-cell')
     for (const b of sortButtons) {
       const active = b.dataset.sort === sort.id
       b.dataset.active = String(active)
       b.dataset.dir = active ? (sort.dir > 0 ? 'asc' : 'desc') : ''
-      b.closest('.lib-cell').setAttribute('aria-sort', active ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none')
+      const cell = b.closest('.lib-cell')
+      cell.setAttribute('aria-sort', cell === activeCell ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none')
     }
+    listHost.style.maxHeight = `${visible.length * rowHeight()}px`
     vlist.setCount(visible.length)
   }
   const recomputeDebounced = debounce(recompute, 120)
@@ -220,19 +260,30 @@ export async function mount(host, ctx) {
     const e = visible[i]
     const bs = bandStatsFor(stats, e.id, e.tier, band)
     const meta = metaCache.get(e.id)
+    const categoryLabel = t(`opening.category.${categoryOf(e)}`)
+    const personal = tab === 'favorites' ? practiceById.get(canonicalOpeningId(e.id)) : null
     const score = bs ? `${formatPercent(bs.scoreLow)}<small> · ${formatGames(bs.games)}</small>` : '<span class="lib-muted">-</span>'
     const progress = meta
       ? `<span class="lib-pbar" aria-hidden="true"><i style="width:${Math.round(meta.pct * 100)}%"></i></span><span class="lib-num">${meta.masteredCount}/${meta.total}</span>`
       : '<span class="lib-muted">-</span>'
     return `
       <button type="button" class="lib-row" data-id="${e.id}" title="${escapeAttr(entryName(e))}">
-        <span class="lib-cell lib-col-name">${escapeHtml(entryName(e))}</span>
+        <span class="lib-cell lib-col-name">
+          <span class="lib-opening-name">${escapeHtml(entryName(e))}</span>
+          <small class="lib-mobile-category">${categoryLabel}</small>
+        </span>
         <span class="lib-cell lib-col-eco">${e.eco ?? '-'}</span>
         <span class="lib-cell lib-col-side">${t(`side.${e.side}`)}</span>
-        <span class="lib-cell lib-col-family">${e.family ? t(`family.${e.family}`) : '-'}</span>
-        <span class="lib-cell lib-col-difficulty">${dots(meta?.difficulty, t)}</span>
-        <span class="lib-cell lib-col-score">${score}</span>
-        <span class="lib-cell lib-col-progress">${progress}</span>
+        <span class="lib-cell lib-col-category">${categoryLabel}</span>
+        <span class="lib-cell lib-col-difficulty">${meta?.difficulty ? difficultyBadge(meta.difficulty, t) : '<span class="lib-muted">-</span>'}</span>
+        <span class="lib-cell lib-col-score">
+          ${personal ? `<span aria-label="${practiceRunsLabel(t, number, personal.runs)}">${number.format(personal.runs)}</span>` : score}
+        </span>
+        <span class="lib-cell lib-col-progress">
+          ${personal ? personal.successRate == null ? '<span class="lib-muted">-</span>'
+            : `<span class="lib-num" title="${t('stats.practiceAccuracy', { rate: formatPercent(personal.successRate), clean: number.format(personal.flawless), measured: number.format(personal.measuredRuns) })}" aria-label="${t('practice.accuracy', { rate: formatPercent(personal.successRate) })}">${formatPercent(personal.successRate)}</span>`
+            : progress}
+        </span>
         <span class="lib-cell lib-col-due">${dueLabel(meta?.due) ?? '<span class="lib-muted">-</span>'}</span>
       </button>
     `
@@ -244,6 +295,7 @@ export async function mount(host, ctx) {
   const vlist = createVirtualList(listHost, { rowHeight: rowHeight(), count: 0, renderRow })
   function onViewportChange() {
     listHost.style.setProperty('--row-h', `${rowHeight()}px`)
+    listHost.style.maxHeight = `${visible.length * rowHeight()}px`
     vlist.setRowHeight(rowHeight())
   }
   mobileMq.addEventListener('change', onViewportChange)
@@ -252,7 +304,7 @@ export async function mount(host, ctx) {
     if (!row) return
     // Restore the exact list from the history entry that precedes this opening.
     history.replaceState({ library: {
-      tab, side, difficulty, sort, q: searchEl.value, family: familyEl.value, filtersOpen: filtersEl.open,
+      tab, side, category, guide, difficulty, sort, q: searchEl.value, family: familyEl.value, filtersOpen: filtersEl.open,
     } }, '')
     navigate(`#/opening/${row.dataset.id}`, { fromLibrary: true })
   })
@@ -288,15 +340,25 @@ export async function mount(host, ctx) {
   }
 
   function switchTab(next) {
+    if (next !== tab) {
+      if (next !== 'selection') guide = null
+      if (next === 'favorites' || tab === 'favorites' || sort.id === 'classics' || guide === 'classics') sort = defaultSort(next, guide)
+    }
     tab = next
+    if (tab !== 'selection') guide = null
+    for (const button of guideButtons) button.setAttribute('aria-pressed', String(button.dataset.guide === guide))
+    tableEl.dataset.personal = String(tab === 'favorites')
     host.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)))
     // Le catalogue complet n'a pas de famille : un filtre resté actif afficherait une liste vide.
-    familyEl.hidden = tab === 'catalog'
-    if (tab === 'catalog') familyEl.value = 'all'
+    familyEl.hidden = tab === 'catalog' || tab === 'favorites'
+    if (familyEl.hidden) familyEl.value = 'all'
     recompute()
     prefetchMeta()
   }
-  host.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)))
+  host.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
+    if (b.dataset.tab === 'selection' && tab !== 'selection') guide = 'classics'
+    switchTab(b.dataset.tab)
+  }))
   for (const b of sideButtons) {
     b.addEventListener('click', () => {
       side = b.dataset.side
@@ -311,11 +373,32 @@ export async function mount(host, ctx) {
       recompute()
     })
   }
+  for (const b of categoryButtons) {
+    b.addEventListener('click', () => {
+      category = b.dataset.category
+      categoryButtons.forEach((button) => button.setAttribute('aria-pressed', String(button === b)))
+      recompute()
+    })
+  }
+  for (const b of guideButtons) {
+    b.addEventListener('click', () => {
+      guide = guide === b.dataset.guide ? null : b.dataset.guide
+      searchEl.value = ''
+      familyEl.value = 'all'
+      category = side = difficulty = 'all'
+      filtersEl.open = false
+      categoryButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.category === 'all')))
+      sideButtons.forEach((button) => button.setAttribute('aria-checked', String(button.dataset.side === 'all')))
+      diffButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.difficulty === 'all')))
+      sort = defaultSort('selection', guide)
+      switchTab('selection')
+    })
+  }
   for (const b of sortButtons) {
     b.addEventListener('click', () => {
       const id = b.dataset.sort
-      const col = COLUMNS.find((c) => c.id === id) || COLUMNS.find((c) => c.extra?.id === id).extra
-      sort = sort.id === id ? { id, dir: -sort.dir } : { id, dir: col.dir }
+      const column = COLUMNS.find((c) => c.id === id) ?? COLUMNS.find((c) => c.extra?.id === id)?.extra
+      sort = sort.id === id ? { id, dir: -sort.dir } : { id, dir: column?.dir ?? -1 }
       recompute()
     })
   }

@@ -20,13 +20,14 @@ function makeLine (moves, alts, evals, branchPoints) {
   return { id: moves.join(' '), moves, alts, evals, name, group }
 }
 
-// linesFromTree(tree, side, { definingPly }) : parcourt l'arbre en profondeur, une ligne par feuille.
+// linesFromTree(tree, side, { definingPly }) : parcourt l'arbre en profondeur, une ligne par suite
+// de coups distincte. En cas de doublon, garde la position et les métadonnées de la première feuille.
 // definingPly (0 par défaut) : les plis avant cette valeur font partie du tronc qui définit l'ouverture
 // et ne comptent jamais comme embranchement, même s'ils portaient plusieurs enfants. Le nom d'une ligne
 // liste tous les embranchements adverses rencontrés à partir de definingPly ; le groupe retient le
 // premier d'entre eux (« le premier embranchement adverse après la ligne qui définit l'ouverture »).
 export function linesFromTree (tree, side, { definingPly = 0 } = {}) {
-  const out = []
+  const byId = new Map()
   ;(function walk (nodes, moves, alts, evals, branchPoints) {
     for (const n of nodes) {
       const ply = moves.length
@@ -36,10 +37,18 @@ export function linesFromTree (tree, side, { definingPly = 0 } = {}) {
       const nextAlts = alts.concat([n.alt || []])
       const nextEvals = evals.concat(n.e ?? null)
       if (n.c && n.c.length) walk(n.c, nextMoves, nextAlts, nextEvals, nextBranchPoints)
-      else out.push(makeLine(nextMoves, nextAlts, nextEvals, nextBranchPoints))
+      else {
+        const line = makeLine(nextMoves, nextAlts, nextEvals, nextBranchPoints)
+        if (!byId.has(line.id)) byId.set(line.id, line)
+      }
     }
   })(tree, [], [], [], [])
-  return out
+  return [...byId.values()]
+}
+
+// Les lignes fournies avec un identifiant seul gardent leur ordre après les longueurs connues.
+export function compareLineLength (a, b) {
+  return (a.moves?.length ?? Number.MAX_SAFE_INTEGER) - (b.moves?.length ?? Number.MAX_SAFE_INTEGER)
 }
 
 // lineEnding({ evals, moves, side, checkmate }) : verdict de fin de ligne (spec V2, L0 point 2).

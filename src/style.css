@@ -365,6 +365,7 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(220,
 .eval[data-side='white'] { background: #f4f3f8; color: #1d1b2f; border-color: #cfcbdc; }
 .eval[data-side='black'] { background: #26243a; color: #f0eff7; border-color: #26243a; }
 .line-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-foot .variant-runs { flex: 0 0 auto; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* le panneau à droite du board (drill ou explorateur) */
 .drill-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }
@@ -591,11 +592,9 @@ main.stage { display: flex; flex-direction: column; gap: 14px; flex: 1 1 auto; m
 .lib-row .lib-col-score,
 .lib-num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; font-size: 12.5px; }
 .lib-row .lib-col-side,
-.lib-row .lib-col-family,
+.lib-row .lib-col-category,
 .lib-row .lib-col-due { color: var(--muted); font-size: 13px; }
 .lib-row .lib-col-score small { color: var(--muted); font-size: 11.5px; }
-.lib-dots { color: var(--accent); letter-spacing: 1px; font-size: 12px; }
-.lib-dots-off { color: var(--line); }
 .lib-row .lib-col-progress { display: flex; align-items: center; gap: 8px; }
 .lib-pbar { flex: 0 0 56px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .lib-pbar i { display: block; height: 100%; background: var(--good); }
@@ -606,7 +605,7 @@ main.stage { display: flex; flex-direction: column; gap: 14px; flex: 1 1 auto; m
   .lib-head,
   .lib-row { grid-template-columns: minmax(0, 1fr) 44px 76px minmax(68px, 16%) minmax(90px, 20%); }
   .lib-col-side,
-  .lib-col-family,
+  .lib-col-category,
   .lib-col-due { display: none; }
 }
 
@@ -883,7 +882,7 @@ main.stage { display: flex; flex-direction: column; gap: 14px; flex: 1 1 auto; m
   .lib-head .lib-cell { display: inline; }
   .lib-head .lib-col-eco,
   .lib-head .lib-col-side,
-  .lib-head .lib-col-family,
+  .lib-head .lib-col-category,
   .lib-head .lib-col-due { display: none; }
   .lib-row {
     grid-template-columns: 76px minmax(0, 1fr) 70px;
@@ -899,7 +898,7 @@ main.stage { display: flex; flex-direction: column; gap: 14px; flex: 1 1 auto; m
   .lib-row .lib-col-score small { display: none; }
   .lib-row .lib-col-eco,
   .lib-row .lib-col-side,
-  .lib-row .lib-col-family,
+  .lib-row .lib-col-category,
   .lib-row .lib-col-due { display: none; }
 
   /* entraînement : en-tête compact, fiche d'explication juste sous le plateau */
@@ -915,7 +914,6 @@ main.stage { display: flex; flex-direction: column; gap: 14px; flex: 1 1 auto; m
   .board-foot { width: 100%; min-width: 0; }
   .drill-info > .explain-card { order: 1; }
   .drill-info > .feedback { order: 2; }
-  .drill-info > .drill-next { order: 2; }
   .drill-info > .line-head,
   .drill-info > .choices { order: 3; }
   .drill-info > .sheet { order: 4; max-height: 180px; }
@@ -1433,8 +1431,6 @@ kbd { font-family: var(--f-mono); font-size: 10px; padding: 1px 4px; border: 1px
 .arena-fen label { display: block; margin-top: 10px; font-size: 13px; color: var(--muted); }
 .arena-fen input { display: block; width: 100%; min-height: 42px; margin: 6px 0 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--raise); color: var(--ink); font: 12px var(--f-mono); }
 .arena-fen-error { margin: 8px 0 0; color: var(--bad); }
-.drill-next { align-self: flex-start; min-height: 44px; padding: 9px 16px; border: 1px solid var(--accent); border-radius: 5px; background: var(--accent); color: var(--accent-ink); font-weight: 700; cursor: pointer; }
-.drill-next:hover { filter: brightness(1.08); }
 .variation-help { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
 @media (max-width: 640px) {
   .exercise-hub { grid-template-columns: 1fr; margin-top: 14px; }

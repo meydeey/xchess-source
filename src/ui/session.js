@@ -133,6 +133,7 @@ export async function mount(host, ctx) {
       locale: state.settings.locale,
       guided: eloToBand(state.settings.elo, state.settings.eloSource) === 'debutant',
       getSounds: () => state.settings.sounds,
+      getRuns: (lineId) => state.progress[item.openingId]?.[lineId]?.runs,
       onMoveResult: (ok) => (ok ? hud?.correct() : hud?.miss()),
       onFinish: (errors, { weak, aided, checkmate, own, ms } = {}) => {
         // weak (chantier X2) patché dans le RÉSULTAT de recordRun, jamais dans son entrée : voir le
@@ -153,6 +154,7 @@ export async function mount(host, ctx) {
         saving.then((saved) => {
           const verdict = verdictText(lineEnding({ evals: item.line.evals, moves: item.line.moves, side: sideEn, checkmate }), t)
           if (destroyed || drill !== finishedDrill) return
+          drill.renderRuns()
           allSaved &&= saved
           earliestDue = Math.min(earliestDue, patched[item.line.id].due)
           if (res) { hud?.lineEnd(res); sessionXp += res.xp }

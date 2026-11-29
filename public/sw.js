@@ -6,7 +6,14 @@
 const CACHE = 'xchess-__XCHESS_RELEASE__'
 const INFO_PAGES = ['./support.html', './privacy.html']
 const SHELL = ['./', ...INFO_PAGES, './info.css', './manifest.webmanifest', './favicon.ico', './favicon.svg', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './engine/stockfish-19-lite-single.js', './engine/stockfish-19-lite-single.wasm', './packs/index.json', './packs/puzzles-2026-09.json', './packs/puzzles-motifs-2026-10.json', './packs/puzzles-advanced-2026-10.json']
-const ART = ['./art/brand.webp', './art/opening.webp', './art/tactics.webp', './art/progress.webp', './art/skill-mixed.webp', './art/skill-attack.webp', './art/skill-tactics.webp', './art/skill-defense.webp', './art/skill-technique.webp', './art/skill-motifs.webp', './art/advanced-series.webp', './art/advanced-timed.webp', './art/advanced-rush.webp', './art/advanced-arena.webp']
+const ART = [
+  './art/brand.webp', './art/opening.webp', './art/tactics.webp', './art/progress.webp',
+  './art/skill-mixed.webp', './art/skill-attack.webp', './art/skill-tactics.webp',
+  './art/skill-defense.webp', './art/skill-technique.webp', './art/skill-motifs.webp',
+  './art/advanced-warmup.webp', './art/advanced-series.webp', './art/advanced-timed.webp',
+  './art/advanced-rush.webp', './art/advanced-arena.webp',
+  ...Array.from({ length: 5 }, (_, index) => `./art/difficulty-${index + 1}.webp`),
+]
 const MUSIC = Array.from({ length: 10 }, (_, i) => `./music/${String(i + 1).padStart(2, '0')}.mp3`)
 
 self.addEventListener('install', (event) => {

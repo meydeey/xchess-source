@@ -265,6 +265,17 @@ describe('pickNext', () => {
     expect(pickNext(lines, progress, { now }).id).toBe('b')
   })
 
+  test('choisit la plus courte des lignes neuves, avec l’ordre de l’arbre pour départager', () => {
+    const long = { id: 'd4 d5 Bf4', moves: ['d4', 'd5', 'Bf4'] }
+    const first = { id: 'd4 c5', moves: ['d4', 'c5'] }
+    const second = { id: 'd4 Nf6', moves: ['d4', 'Nf6'] }
+    const candidates = [long, first, second]
+
+    expect(pickNext(candidates, {}, { now })).toBe(first)
+    expect(pickNext(candidates, {}, { now, currentId: first.id })).toBe(second)
+    expect(pickNext(candidates, { [long.id]: { due: now, lastErrors: 0 } }, { now })).toBe(long)
+  })
+
   test('tout a déjà une entrée, rien de due : l\'échéance la plus proche', () => {
     const progress = {
       a: { box: 3, due: now + 5000, lastErrors: 0, runs: 5 },

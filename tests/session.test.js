@@ -1,5 +1,8 @@
 import { describe, test, expect } from 'bun:test'
+import { linesFromTree } from '../src/core/lines.js'
 import { buildSession, starterRepertoire } from '../src/core/session.js'
+import london from '../catalog/trees/systeme-de-londres.json'
+import caroKann from '../catalog/trees/defense-caro-kann.json'
 
 const now = 1_000_000
 
@@ -22,6 +25,42 @@ describe('buildSession', () => {
     const s = buildSession({ repertoire: ['alien-gambit'], linesByOpening, progress: {}, now, newPerDay: 3, introducedToday: 2 })
     expect(s.newCount).toBe(1)
     expect(s.queue[0].line.id).toBe('ag1')
+  })
+
+  test('classe les neuves dans chaque ouverture avant d’appliquer le plafond quotidien', () => {
+    const white = linesFromTree(london.tree, 'white', { definingPly: 1 })
+    const black = linesFromTree(caroKann.tree, 'black', { definingPly: 0 })
+    const session = buildSession({
+      repertoire: ['london', 'caro-kann'],
+      linesByOpening: { london: white.slice(0, 1).concat(white.filter((line) => line.moves.length === 4)), 'caro-kann': black },
+      now,
+      newPerDay: 6,
+      introducedToday: 2,
+    })
+
+    expect(session.queue.map(({ openingId, line }) => [openingId, line.id])).toEqual([
+      ['london', 'd4 d5 Bf4 Bf5'],
+      ['london', 'd4 d5 Bf4 c5'],
+      ['london', white[0].id],
+      ['caro-kann', 'e4 c6 Bc4'],
+    ])
+    expect(session.newCount).toBe(4)
+  })
+
+  test('à échéance égale, garde l’ordre des révisions même si la première est plus longue', () => {
+    const long = { id: 'd4 d5 Bf4', moves: ['d4', 'd5', 'Bf4'] }
+    const short = { id: 'd4 c5', moves: ['d4', 'c5'] }
+    const due = { due: now, lastErrors: 1 }
+    const session = buildSession({
+      repertoire: ['london'],
+      linesByOpening: { london: [long, short] },
+      progress: { london: { [long.id]: due, [short.id]: due } },
+      now,
+      newPerDay: 0,
+    })
+
+    expect(session.queue.map(({ line }) => line.id)).toEqual([long.id, short.id])
+    expect(session.dueCount).toBe(2)
   })
 
   test('introducedToday au delà du plafond : aucune ligne neuve, jamais négatif', () => {

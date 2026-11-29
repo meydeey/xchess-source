@@ -2,6 +2,8 @@
 // ouvertures), avec un plafond de lignes neuves par jour. Pur, indépendant de srs.js pour le calcul
 // du statut (pas d'import circulaire), même règles.
 
+import { compareLineLength } from './lines.js'
+
 function isDue (p, now) {
   return !!p && p.due <= now
 }
@@ -15,18 +17,20 @@ function isReview (p) {
 // - progress : { [openingId]: { [lineId]: { box, due, lastErrors, runs } } }, format du store 14.6.
 // - newPerDay : plafond de lignes neuves par jour ; introducedToday : déjà entamées aujourd'hui.
 // Rend { queue, dueCount, newCount, total } : queue = [{ openingId, line, isNew }] dans l'ordre de
-// jeu (ratées, puis dues, puis neuves dans l'ordre de l'arbre), jusqu'au plafond restant.
+// jeu (ratées, puis dues, puis neuves par longueur dans chaque ouverture), jusqu'au plafond restant.
 export function buildSession ({ repertoire = [], linesByOpening = {}, progress = {}, now = Date.now(), newPerDay = 10, introducedToday = 0 } = {}) {
   const due = []
   const fresh = []
   for (const openingId of repertoire) {
     const lines = linesByOpening[openingId] || []
     const openingProgress = progress[openingId] || {}
+    const openingFresh = []
     for (const line of lines) {
       const p = openingProgress[line.id]
       if (isDue(p, now)) due.push({ openingId, line, due: p.due, review: isReview(p) })
-      else if (!p) fresh.push({ openingId, line })
+      else if (!p) openingFresh.push(line)
     }
+    for (const line of openingFresh.sort(compareLineLength)) fresh.push({ openingId, line })
   }
   due.sort((a, b) => (b.review - a.review) || a.due - b.due)
   const remainingNew = Math.max(0, newPerDay - introducedToday)

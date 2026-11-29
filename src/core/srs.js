@@ -4,6 +4,8 @@
 // lastRun, days, introduced } } : c'est l'appelant (session.js, ou l'interface) qui choisit la
 // tranche dans le store nesté par ouverture.
 
+import { compareLineLength } from './lines.js'
+
 export const DAY = 86400000
 export const INTERVALS = [0, 10 * 60000, DAY, 3 * DAY, 7 * DAY, 21 * DAY]
 const MAX_DAYS = 90
@@ -90,8 +92,8 @@ export function flagForReview (progress, lineId, ply, now = Date.now()) {
 }
 
 // pickNext(lines, progress, { currentId, now }) : privilégie les lignes dues, les ratées (statut
-// review) avant les autres, puis la plus ancienne due ; à défaut, la première ligne jamais jouée dans
-// l'ordre de l'arbre ; à défaut, la ligne dont l'échéance est la plus proche. N'écarte la ligne
+// review) avant les autres, puis la plus ancienne due ; à défaut, la ligne neuve la plus courte
+// (ordre de l'arbre à égalité) ; à défaut, l'échéance la plus proche. N'écarte la ligne
 // currentId que s'il reste au moins une autre ligne dans le lot.
 export function pickNext (lines, progress, { currentId, now = Date.now() } = {}) {
   const pool = currentId != null && lines.length > 1 ? lines.filter((l) => l.id !== currentId) : lines
@@ -100,7 +102,7 @@ export function pickNext (lines, progress, { currentId, now = Date.now() } = {})
     .filter((l) => progress[l.id] && progress[l.id].due <= now)
     .sort((a, b) => (statusOf(progress, b.id) === 'review') - (statusOf(progress, a.id) === 'review') || progress[a.id].due - progress[b.id].due)
   if (due.length) return due[0]
-  const fresh = pool.find((l) => !progress[l.id])
+  const [fresh] = pool.filter((l) => !progress[l.id]).sort(compareLineLength)
   if (fresh) return fresh
   return pool.slice().sort((a, b) => progress[a.id].due - progress[b.id].due)[0]
 }

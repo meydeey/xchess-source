@@ -1,12 +1,8 @@
-// Écran Statistiques (spec section 6/7, chantier E3) : synthèse en tête (série de jours, lignes
-// maîtrisées sur le total du répertoire, taux de réussite sans faute), puis un tableau par ouverture
-// travaillée (au moins un run enregistré). Toutes les couleurs viennent des variables CSS déjà
-// définies dans style.css (thèmes clair et sombre) : cet écran ne touche pas la feuille de style,
-// hors de mon périmètre pour ce chantier.
+// Progress statistics: streak, repertoire mastery, and practice across all played openings.
 import { selection, openings } from '../data.js'
-import { openingStats, aggregateStats, globalStats } from '../core/stats.js'
+import { openingStats, aggregateStats, comparePracticeStats, globalStats, practiceStats } from '../core/stats.js'
 import { recentInsights } from '../core/insights.js'
-import { resolveOpening, getCachedLines, formatPercent, escapeHtml } from './shared.js'
+import { resolveOpening, getCachedLines, escapeHtml } from './shared.js'
 import { t } from '../i18n.js'
 
 const TILE_STYLE = 'flex:1 1 160px; padding:14px 16px; border-radius:6px; background:var(--surface); border:1px solid var(--line);'
@@ -25,20 +21,18 @@ function tile(value, label) {
   `
 }
 
-function tableRow({ opening, stats }, tr) {
+function tableRow({ opening, hasTree, stats }, name, tr, formatAccuracy, formatNumber) {
+  const openingLabel = opening
+    ? `<a href="#/opening/${encodeURIComponent(opening.id)}" class="mono">${escapeHtml(name)}</a>
+       <small style="color:var(--muted)">· ${tr(`side.${opening.side}`)}</small>`
+    : escapeHtml(name)
+  const lineCounts = [stats.mastered, stats.learning, stats.review, stats.fresh, stats.total]
   return `
     <tr style="${ROW_STYLE}">
-      <td style="padding:8px 10px">
-        <a href="#/opening/${opening.id}" class="mono">${opening.name}</a>
-        <small style="color:var(--muted)">· ${tr(`side.${opening.side}`)}</small>
-      </td>
-      <td class="mono" style="${TD_STYLE}">${stats.runs}</td>
-      <td class="mono" style="${TD_STYLE}">${stats.successRate != null ? formatPercent(stats.successRate) : '-'}</td>
-      <td class="mono" style="${TD_STYLE}">${stats.mastered}</td>
-      <td class="mono" style="${TD_STYLE}">${stats.learning}</td>
-      <td class="mono" style="${TD_STYLE}">${stats.review}</td>
-      <td class="mono" style="${TD_STYLE}">${stats.fresh}</td>
-      <td class="mono" style="${TD_STYLE}">${stats.total}</td>
+      <td style="padding:8px 10px">${openingLabel}</td>
+      <td class="mono" style="${TD_STYLE}">${formatNumber(stats.runs)}</td>
+      <td class="mono" style="${TD_STYLE}">${formatAccuracy(stats)}</td>
+      ${lineCounts.map((count) => `<td class="mono" style="${TD_STYLE}">${hasTree ? count : '-'}</td>`).join('')}
     </tr>
   `
 }
@@ -47,7 +41,17 @@ function tableRow({ opening, stats }, tr) {
 // titre ni fil d'Ariane. La série affichée est celle du jeu (gels compris) quand il est chargé.
 export async function mount(host, ctx) {
   const { state, setActions, embedded = false, game } = ctx
-  const tr = (key, values) => t(state.settings.locale, key, values)
+  if (embedded) host.style.minWidth = '0'
+  const { locale } = state.settings
+  const tr = (key, values) => t(locale, key, values)
+  const formatNumber = new Intl.NumberFormat(locale).format
+  const formatPercent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format
+  const formatAccuracy = ({ successRate, flawless, measuredRuns }) => successRate == null ? '-' :
+    tr('stats.practiceAccuracy', {
+      rate: formatPercent(successRate),
+      clean: formatNumber(flawless),
+      measured: formatNumber(measuredRuns),
+    })
   host.innerHTML = `
     ${embedded ? '' : `<p class="eyebrow"><a href="#/">${tr('today')}</a></p><h1>${tr('progress.stats')}</h1>`}
     <section class="card insights"></section>
@@ -77,48 +81,57 @@ export async function mount(host, ctx) {
     <p class="muted">${tr('insights.method')}</p>
   `
 
-  if (!state.repertoire.length) {
+  const now = Date.now()
+  const repertoire = new Set(state.repertoire)
+  const openingIds = new Set([...repertoire, ...Object.keys(state.progress)])
+  const rows = await Promise.all([...openingIds].map(async (openingId) => {
+    const opening = resolveOpening(openingId, { selection, openings })
+    const { tree, lines } = repertoire.has(openingId) ? await getCachedLines(opening) : {}
+    const progress = state.progress[openingId]
+    const stats = tree ? openingStats(lines, progress) : practiceStats(progress)
+    return { openingId, opening, hasTree: !!tree, stats }
+  }))
+  const worked = rows.filter(({ stats }) => stats.runs > 0)
+  setActions({})
+
+  if (!repertoire.size && !worked.length) {
     tableHost.innerHTML = `<p class="empty">${tr('stats.emptyRepertoire')}</p>`
-    setActions({})
     return { destroy() {} }
   }
 
-  const now = Date.now()
-  const rows = []
-  for (const openingId of state.repertoire) {
-    const opening = resolveOpening(openingId, { selection, openings })
-    if (!opening) continue
-    const { lines } = await getCachedLines(opening)
-    const progress = state.progress[openingId] || {}
-    rows.push({ opening, stats: openingStats(lines, progress) })
-  }
-  const worked = rows.filter((r) => r.stats.runs > 0)
-  const totals = aggregateStats(rows.map((r) => r.stats))
+  const totals = aggregateStats(worked.map(({ stats }) => stats))
+  const mastery = aggregateStats(rows.filter(({ openingId }) => repertoire.has(openingId)).map(({ stats }) => stats))
   const g = globalStats({ repertoire: state.repertoire, progress: state.progress, now })
   if (game) g.streak = game.state.streak.current
 
   summaryEl.innerHTML = `
     <div style="display:flex; flex-wrap:wrap; gap:12px; margin:16px 0 24px;">
       ${tile(g.streak, tr(g.streak === 1 ? 'stats.streakOne' : 'stats.streakMany'))}
-      ${tile(`${totals.mastered}/${totals.total}`, tr('stats.masteredLines'))}
-      ${tile(totals.successRate != null ? formatPercent(totals.successRate) : '-', tr('stats.flawlessRate'))}
+      ${repertoire.size ? tile(`${mastery.mastered}/${mastery.total}`, tr('stats.masteredLines')) : ''}
+      ${tile(formatAccuracy(totals), tr('stats.flawlessRate'))}
     </div>
   `
 
   if (!worked.length) {
     tableHost.innerHTML = `<p class="empty">${tr('stats.noRuns')}</p>`
-    setActions({})
     return { destroy() {} }
   }
 
   tableHost.innerHTML = `
-    <div style="overflow-x:auto;">
+    <label style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:12px 0;">
+      <span class="muted">${tr('stats.sortOpenings')}</span>
+      <select style="height:44px; padding:0 10px; border:1px solid var(--line); border-radius:4px; background:var(--raise); color:var(--ink); font-size:16px;">
+        <option value="runs">${tr('stats.runs')}</option>
+        <option value="success">${tr('practice.cleanRate')}</option>
+      </select>
+    </label>
+    <div style="overflow-x:auto;" tabindex="0" role="region" aria-label="${tr('insights.details')}">
       <table style="width:100%; border-collapse:collapse; font-size:13px;">
         <thead>
           <tr style="${ROW_STYLE}">
             <th style="text-align:left; padding:8px 10px; color:var(--muted); font-weight:600;">${tr('stats.opening')}</th>
             <th style="${TH_STYLE}">${tr('stats.runs')}</th>
-            <th style="${TH_STYLE}">${tr('stats.success')}</th>
+            <th style="${TH_STYLE}">${tr('practice.cleanRate')}</th>
             <th style="${TH_STYLE}">${tr('stats.mastered')}</th>
             <th style="${TH_STYLE}">${tr('stats.learning')}</th>
             <th style="${TH_STYLE}">${tr('stats.review')}</th>
@@ -126,11 +139,21 @@ export async function mount(host, ctx) {
             <th style="${TH_STYLE}">${tr('stats.total')}</th>
           </tr>
         </thead>
-        <tbody>${worked.map((row) => tableRow(row, tr)).join('')}</tbody>
+        <tbody></tbody>
       </table>
     </div>
   `
+  host.querySelector('.stats-details').open = true
 
-  setActions({})
-  return { destroy() {} }
+  const sortSelect = tableHost.querySelector('select')
+  const tableBody = tableHost.querySelector('tbody')
+  const openingName = ({ opening, openingId }) => (locale === 'fr' ? opening?.name : opening?.lichessName || opening?.name) || openingId
+  const renderRows = () => {
+    worked.sort((a, b) => comparePracticeStats(a.stats, b.stats, sortSelect.value) ||
+      openingName(a).localeCompare(openingName(b), locale))
+    tableBody.innerHTML = worked.map((row) => tableRow(row, openingName(row), tr, formatAccuracy, formatNumber)).join('')
+  }
+  sortSelect.addEventListener('change', renderRows)
+  renderRows()
+  return { destroy() { sortSelect.removeEventListener('change', renderRows) } }
 }

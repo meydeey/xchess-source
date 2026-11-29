@@ -1,3 +1,36 @@
+export const pathDetailMessages = {
+  en: {
+    stages: 'Skill stages', quick: ['First puzzle', 'First opening line', 'Clean solve'], pending: 'To do',
+    puzzles: 'Only the first attempt at each puzzle counts, if played without hints. Meet both targets in one set of the indicated size.',
+    recall: 'Recall distinct opening lines when due, without hints or errors.',
+    games: 'Replay distinct decisions from imported games without hints or errors, at least 24 h after your first attempt.',
+  },
+  fr: {
+    stages: 'Paliers de compétence', quick: ['Premier exercice', 'Première variante', 'Sans aide ni erreur'], pending: 'À faire',
+    puzzles: 'XChess compte ton premier essai sur chaque position si tu joues sans aide. Les réussites et les catégories se mesurent sur une série de la taille indiquée.',
+    recall: 'Rappelle des variantes distinctes au moment de leur révision, sans aide ni erreur.',
+    games: 'Rejoue des décisions distinctes de parties importées, sans aide ni erreur, au moins 24 h après ton premier essai.',
+  },
+  es: {
+    stages: 'Niveles de habilidad', quick: ['Primer ejercicio', 'Primera variante', 'Sin ayuda ni errores'], pending: 'Pendiente',
+    puzzles: 'Cuenta el primer intento de cada posición si juegas sin ayuda. Alcanza ambos objetivos en una serie del tamaño indicado.',
+    recall: 'Recuerda variantes distintas cuando toque repasarlas, sin ayuda ni errores.',
+    games: 'Repite decisiones distintas de partidas importadas sin ayuda ni errores, al menos 24 h después de tu primer intento.',
+  },
+  'pt-BR': {
+    stages: 'Níveis de habilidade', quick: ['Primeiro exercício', 'Primeira variante', 'Sem dicas nem erros'], pending: 'A fazer',
+    puzzles: 'A primeira tentativa de cada posição conta se você jogar sem dicas. Cumpra os 2 objetivos em uma série do tamanho indicado.',
+    recall: 'Relembre variantes distintas quando for hora de revisá-las, sem dicas nem erros.',
+    games: 'Repita decisões distintas de partidas importadas sem dicas nem erros, pelo menos 24 h após a primeira tentativa.',
+  },
+  de: {
+    stages: 'Trainingsstufen', quick: ['Erste Aufgabe', 'Erste Variante', 'Ohne Hilfe und Fehler'], pending: 'Offen',
+    puzzles: 'Der erste Versuch pro Stellung zählt, wenn du ohne Hinweise spielst. Erreiche beide Ziele in einer Serie der angegebenen Länge.',
+    recall: 'Erinnere dich bei der fälligen Wiederholung an verschiedene Varianten, ohne Hinweise oder Fehler.',
+    games: 'Wiederhole verschiedene Entscheidungen aus importierten Partien ohne Hinweise oder Fehler, mindestens 24 Std. nach deinem ersten Versuch.',
+  },
+}
+
 export const challengeMessages = {
   en: {
     'progress.path': 'Path', 'path.title': 'Your path', 'path.thesis': 'Prove each skill in puzzles, opening recall and real games.',

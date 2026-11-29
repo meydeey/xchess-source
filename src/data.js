@@ -2,6 +2,7 @@
 // (eager) ; les arbres, plus lourds et nombreux, à la demande (paresseux). Tolère tout fichier
 // absent : d'autres agents les produisent en parallèle sur ce même chantier.
 import { platform } from './platform/index.js'
+import { openingCategory } from './core/opening-practice.js'
 
 const selectionModules = import.meta.glob('../catalog/selection.json', { eager: true })
 const statsModules = import.meta.glob('../catalog/stats.json', { eager: true })
@@ -18,6 +19,7 @@ function firstEager (modules, fallback) {
 }
 
 export const selection = firstEager(selectionModules, [])
+const selectedById = new Map(selection.map((opening) => [opening.id, opening]))
 export const stats = firstEager(statsModules, {})
 export const openings = firstEager(openingsModules, [])
 
@@ -29,6 +31,10 @@ const fullIndexModules = import.meta.glob('../catalog/full-index.json', { eager:
 export const fullIndex = firstEager(fullIndexModules, { entries: {} })
 export function canonicalOpeningId(id) {
   return fullIndex.entries?.[id]?.alias ?? id
+}
+
+export function categoryForOpening(opening) {
+  return openingCategory(selectedById.get(canonicalOpeningId(opening.id)) ?? opening)
 }
 
 export function catalogMeta (id) {

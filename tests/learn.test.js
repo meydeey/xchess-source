@@ -1,6 +1,11 @@
 import { describe, test, expect } from 'bun:test'
+import { linesFromTree } from '../src/core/lines.js'
+import { pickNext, recordRun } from '../src/core/srs.js'
+import london from '../catalog/trees/systeme-de-londres.json'
+import caroKann from '../catalog/trees/defense-caro-kann.json'
 import {
   knownPrefixLength,
+  discoveryStartPly,
   phasesFor,
   showCardAt,
   countsErrors,
@@ -45,6 +50,36 @@ describe('knownPrefixLength', () => {
 
   test('progress omis : rend 0 sans planter', () => {
     expect(knownPrefixLength(a, lines)).toBe(0)
+  })
+})
+
+describe('discoveryStartPly', () => {
+  test.each([
+    ['white', london, 1, 'd4 d5 Bf4 Bf5', 'd4 d5 Bf4 c5', 3],
+    ['black', caroKann, 0, 'e4 c6 Bc4', 'e4 c6 Nc3', 2],
+  ])('Découvrir va au premier demi-coup nouveau avec le camp %s', (side, data, definingPly, firstId, nextId, prefixLength) => {
+    const lines = linesFromTree(data.tree, side, { definingPly })
+    const now = 1_000_000
+    const first = pickNext(lines, {}, { now })
+    expect(first.id).toBe(firstId)
+    expect(discoveryStartPly('discover', first, knownPrefixLength(first, lines))).toBe(0)
+
+    const progress = recordRun({}, first.id, 0, now)
+    const next = pickNext(lines, progress, { now })
+    expect(next.id).toBe(nextId)
+    const knownPrefix = knownPrefixLength(next, lines, progress)
+    expect(knownPrefix).toBe(prefixLength)
+    expect(discoveryStartPly('discover', next, knownPrefix)).toBe(prefixLength)
+    expect(discoveryStartPly('recall', next, knownPrefix)).toBe(0)
+    expect(discoveryStartPly('review', next, knownPrefix)).toBe(0)
+  })
+
+  test('laisse le dernier coup à jouer quand toute la ligne est connue', () => {
+    const line = { moves: ['d4', 'd5'] }
+    expect(discoveryStartPly('discover', line, 2)).toBe(1)
+    expect(discoveryStartPly('discover', line, 9)).toBe(1)
+    expect(discoveryStartPly('discover', { moves: [] }, 2)).toBe(0)
+    expect(discoveryStartPly('discover', line)).toBe(0)
   })
 })
 

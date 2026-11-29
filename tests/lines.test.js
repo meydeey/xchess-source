@@ -110,6 +110,21 @@ describe('linesFromTree, camp noir, petit arbre fictif', () => {
   })
 })
 
+test('linesFromTree garde la première occurrence de chaque suite de coups, dans l’ordre de l’arbre', () => {
+  const tree = [{ m: 'd4', c: [
+    { m: 'd5', e: 30, alt: ['Nf6'] },
+    { m: 'c5' },
+    { m: 'd5', c: [{ m: 'Bf4' }] },
+    { m: 'd5', e: 80, alt: ['e6'] },
+  ] }]
+  const lines = linesFromTree(tree, 'white')
+
+  expect(lines.map((line) => line.id)).toEqual(['d4 d5', 'd4 c5', 'd4 d5 Bf4'])
+  expect(lines[0].moves).toEqual(['d4', 'd5'])
+  expect(lines[0].evals).toEqual([null, 30])
+  expect(lines[0].alts).toEqual([[], ['Nf6']])
+})
+
 describe('lineEnding', () => {
   test('position réellement mat : « Échec et mat »', () => {
     expect(lineEnding({ evals: [null, 99900], moves: ['e4', 'x'], side: 'black', checkmate: true })).toEqual({ kind: 'checkmate' })

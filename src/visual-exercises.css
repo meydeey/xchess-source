@@ -71,16 +71,13 @@
 
 .exercise-warmup-photo { position: relative; min-width: 0; }
 
-.exercise-warmup-art,
-.exercise-cover { filter: saturate(.85) sepia(.16); }
-
 .exercise-warmup-art {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 28%;
+  object-position: center;
 }
 
 .exercise-illustrated-grid {
@@ -117,14 +114,6 @@
   background: var(--raise);
   object-fit: cover;
   object-position: 50% 50%;
-}
-
-.exercise-cover:is([data-art='skill-attack'], [data-art='skill-tactics'], [data-art='skill-defense'], [data-art='advanced-series'], [data-art='advanced-arena']) {
-  object-position: 50% 20%;
-}
-
-.exercise-cover:is([data-art='advanced-timed'], [data-art='advanced-rush']) {
-  object-position: 50% 27%;
 }
 
 .exercise-tile-copy {

@@ -21,7 +21,7 @@ export const BAND_ORDER = Object.keys(BAND_LABEL)
 
 export const FAMILY_LABEL = { classique: 'Classique', gambit: 'Gambit', exotique: 'Exotique' }
 
-export const DEFAULT_SETTINGS = { elo: 400, eloSource: 'chesscom', newPerDay: 10, sounds: true, dailyGoal: 60, locale: 'fr', autoNextPuzzle: false }
+export const DEFAULT_SETTINGS = { elo: 400, eloSource: 'chesscom', newPerDay: 10, sounds: true, dailyGoal: 60, locale: 'fr', autoNextPuzzle: false, autoNextOpening: false }
 export const ELO_SOURCE_LABEL = { chesscom: 'Chess.com', lichess: 'Lichess', fide: 'FIDE' }
 
 // ---------- petits formats ----------
@@ -67,6 +67,37 @@ export function isMyPly(ply, sideEn) {
 // Texte inséré dans du HTML (noms du catalogue Lichess : apostrophes, guillemets).
 export function escapeHtml(s) {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+}
+
+export function practiceRunsLabel(t, number, count) {
+  return t(count === 1 ? 'practice.oneRun' : 'practice.runCount', { count: number.format(count) })
+}
+
+export function bindRepertoireButton(button, { state, saveRepertoire, t }, openingId, { compact = false } = {}) {
+  const isSaved = () => state.repertoire.includes(openingId)
+  function render() {
+    const saved = isSaved()
+    const action = t(saved ? 'opening.remove' : 'opening.add')
+    button.dataset.saved = String(saved)
+    if (compact) {
+      button.querySelector('[aria-hidden]').textContent = saved ? '✓' : '+'
+      button.title = action
+      button.setAttribute('aria-label', action)
+    } else button.textContent = action
+  }
+  button.addEventListener('click', async () => {
+    const next = isSaved() ? state.repertoire.filter((id) => id !== openingId) : [...state.repertoire, openingId]
+    button.disabled = true
+    try {
+      const saving = saveRepertoire(next)
+      render()
+      await saving
+    } finally {
+      render()
+      button.disabled = false
+    }
+  })
+  render()
 }
 // « 1.f3 e5 2.g4 Qh4# » : les coups d'une ouverture en notation de partie.
 export function movesText(moves) {
