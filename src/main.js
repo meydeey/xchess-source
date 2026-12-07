@@ -29,7 +29,7 @@ import * as challenges from './ui/challenges.js'
 import * as settings from './ui/settings.js'
 import * as selftest from './ui/selftest.js'
 import { createMusic, MUSIC_TRACKS } from './ui/music.js'
-import { openMusicAudio } from './ui/sound.js'
+import { openMusicAudio, unlock as unlockSound } from './ui/sound.js'
 import { installVoicePack } from './ui/coach-voice.js'
 import { boardThemesFor, equippedBoardTheme } from './core/board-themes.js'
 import { createGame, renderChip } from './ui/game.js'
@@ -457,6 +457,13 @@ function setupInstallableWeb() {
 async function boot() {
   setupInstallableWeb()
   await loadState()
+  // Chessground calls its move callback asynchronously, outside the original touch gesture.
+  const unlockEffects = (event) => {
+    if (event.isTrusted && state.settings.sounds) unlockSound()
+  }
+  for (const type of ['pointerdown', 'touchend', 'click', 'keydown']) {
+    document.addEventListener(type, unlockEffects, { capture: true, passive: true })
+  }
   installVoicePack(state.settings)
   musicButton.addEventListener('click', () => { music.toggle() })
   effectsButton.addEventListener('click', () => { saveSettings({ sounds: !state.settings.sounds }) })

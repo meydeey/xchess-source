@@ -1,6 +1,13 @@
 import { Chess } from 'chess.js'
 
 export const PUZZLE_MODES = ['mixed', 'attack', 'tactics', 'defense', 'technique', 'mate1']
+export const MATE_LEVEL_MINIMUMS = [400, 700, 1000, 1300, 1600, 1900]
+
+export function mateLevelOf(rating) {
+  return MATE_LEVEL_MINIMUMS.findLastIndex((min) => rating >= min) + 1
+}
+
+export const puzzleIdentity = (id) => id.split('@', 1)[0]
 
 export function playUci(chess, uci) {
   if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) return null
@@ -37,7 +44,9 @@ function hasRecordedMateInOne(puzzle) {
   } catch { return false }
 }
 
-export function selectPuzzle(puzzles, { mode = 'mixed', target = 900, recent = [], random = Math.random } = {}) {
+export function selectPuzzle(puzzles, {
+  mode = 'mixed', target = 900, recent = [], random = Math.random, ratingWindow = null, seen = new Set(),
+} = {}) {
   if (!PUZZLE_MODES.includes(mode)) throw new Error('Mode d’exercice inconnu')
   const matches = puzzles.filter((puzzle) => {
     if (mode === 'mate1') return !puzzle.control && puzzle.themes.includes('mateIn1')
@@ -45,10 +54,22 @@ export function selectPuzzle(puzzles, { mode = 'mixed', target = 900, recent = [
   })
   if (!matches.length) return null
   const recentIds = new Set(recent)
+  const distance = (puzzle) => Math.abs(puzzle.rating - target)
 
   function pick(pool) {
     if (!pool.length) return null
-    pool.sort((a, b) => Math.abs(a.rating - target) - Math.abs(b.rating - target) || a.id.localeCompare(b.id))
+    pool.sort((a, b) => distance(a) - distance(b) || a.id.localeCompare(b.id))
+    if (ratingWindow !== null) {
+      const limit = Math.max(ratingWindow, distance(pool[0]) + 15)
+      const nearby = pool.filter((puzzle) => distance(puzzle) <= limit)
+      const fresh = nearby.filter((puzzle) => !seen.has(puzzleIdentity(puzzle.id)))
+      const candidates = fresh.length ? fresh : nearby
+      const index = Math.min(candidates.length - 1, Math.floor(random() * candidates.length))
+      if (mode !== 'mate1') return candidates[index]
+      const tested = new Set(candidates)
+      return [...candidates.slice(index), ...candidates.slice(0, index), ...pool.filter((puzzle) => !tested.has(puzzle))]
+        .find(hasRecordedMateInOne) ?? null
+    }
     const size = Math.min(pool.length, Math.max(120, Math.ceil(pool.length / 3)))
     const index = Math.min(size - 1, Math.floor(random() * size))
     if (mode !== 'mate1') return pool[index]

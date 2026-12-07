@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { readdirSync, readFileSync } from 'node:fs'
 import { createMusic, MUSIC_TRACKS } from '../src/ui/music.js'
 
 function harness() {
@@ -78,4 +79,11 @@ test('quick selection cancels obsolete audio and errors allow retry', async () =
   await old
   expect(music.state).toEqual({ index: 1, status: 'playing' })
   expect(h.nodes).toHaveLength(1)
+})
+
+test('every track ships as a file, is cached offline and has its own title', () => {
+  const files = readdirSync('public/music').filter(name => name.endsWith('.mp3')).sort()
+  expect(MUSIC_TRACKS.map(track => track.url)).toEqual(files.map(name => `/music/${name}`))
+  expect(new Set(MUSIC_TRACKS.map(track => track.title)).size).toBe(files.length)
+  expect(readFileSync('public/sw.js', 'utf8')).toContain(`const MUSIC = Array.from({ length: ${files.length} }`)
 })

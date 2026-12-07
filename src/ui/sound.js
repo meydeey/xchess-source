@@ -1,14 +1,18 @@
 // Sons de l'entraînement (spec docs/reference/contrats.md, section 15.4, chantier X2) :
-// synthèse Web Audio pure, sans fichier. Un seul AudioContext partagé, créé au plus tôt à la 1re
+// enregistrements du plateau et sons de jeu synthétisés. Un seul AudioContext, créé à la 1re
 // interaction utilisateur de la page (unlock()) : la règle d'autoplay de WebKit suspend tout contexte
 // créé plus tôt, il ne jouerait jamais. Respecte le réglage `sounds` (spec 7.5) : chaque appel à
 // play() reçoit l'état courant, ce module ne lit et n'écrit jamais lui-même dans le store.
 import { invoke } from '@tauri-apps/api/core'
+import boardSamples from './board-samples.json'
 
 let ctx = null
 let unlocked = false
 let master = null
 let nativeReady = null
+let boardOutput = null
+let moveVariant = 0
+const decodedSamples = new Map()
 
 async function ready() {
   if (window.__TAURI_INTERNALS__ && navigator.maxTouchPoints > 1) {
@@ -42,8 +46,35 @@ function ensureContext () {
     master.threshold.value = -17
     master.ratio.value = 6
     master.connect(ctx.destination)
+    boardOutput = ctx.createGain()
+    // Keep the playback level used in the audition prototype.
+    boardOutput.gain.value = 0.8
+    boardOutput.connect(ctx.destination)
+    Promise.allSettled(Object.values(boardSamples).flat().map((clip) => decodeSample(ctx, clip)))
   }
   return ctx
+}
+
+function decodeSample(context, clip) {
+  if (!decodedSamples.has(clip)) {
+    const bytes = Uint8Array.from(atob(clip), (char) => char.charCodeAt(0))
+    const buffer = context.decodeAudioData(bytes.buffer).catch((error) => {
+      decodedSamples.delete(clip)
+      throw error
+    })
+    decodedSamples.set(clip, buffer)
+  }
+  return decodedSamples.get(clip)
+}
+
+async function playBoardSample(context, kind, variants) {
+  const index = kind === 'move' ? moveVariant++ % variants.length : 0
+  const buffer = await decodeSample(context, variants[index])
+  const source = context.createBufferSource()
+  source.buffer = buffer
+  source.connect(boardOutput)
+  source.onended = () => source.disconnect()
+  source.start()
 }
 
 // unlock() : à appeler depuis un vrai gestionnaire d'interaction utilisateur (coup joué, clic), avant
@@ -65,8 +96,7 @@ export function openMusicAudio() {
 export const isUnlocked = () => unlocked
 export const openVoiceAudio = () => ready()
 
-// Signature « Bois feutré » retenue après écoute sur iPhone : transitoire rond, passe-bas et chute
-// courte. Le compresseur partagé limite les crêtes si 2 événements se suivent rapidement.
+// Short synthesized notes for game rewards. The board uses the recorded samples above.
 function woodNote (c, { freq, start = 0, duration = 0.09, gain = 0.12, slide = 0.72 }) {
   const osc = c.createOscillator()
   const filter = c.createBiquadFilter()
@@ -87,26 +117,8 @@ function woodNote (c, { freq, start = 0, duration = 0.09, gain = 0.12, slide = 0
 }
 
 const SOUNDS = {
-  move (c) { woodNote(c, { freq: 210, duration: 0.045, gain: 0.115, slide: 0.68 }) },
-  capture (c) {
-    woodNote(c, { freq: 168, duration: 0.06, gain: 0.14, slide: 0.55 })
-    woodNote(c, { freq: 113, duration: 0.08, gain: 0.09, slide: 0.7, start: 0.045 })
-  },
-  check (c) {
-    woodNote(c, { freq: 311, duration: 0.1, gain: 0.1, slide: 1.13 })
-    woodNote(c, { freq: 391, duration: 0.12, gain: 0.08, slide: 1.04, start: 0.1 })
-  },
-  error (c) {
-    woodNote(c, { freq: 189, duration: 0.12, gain: 0.085, slide: 0.62 })
-    woodNote(c, { freq: 137, duration: 0.11, gain: 0.06, slide: 0.8, start: 0.09 })
-  },
   success (c) {
     ;[210, 264.6].forEach((freq, i) => woodNote(c, { freq, duration: 0.13, gain: 0.095, start: i * 0.095, slide: 1 }))
-  },
-  mate (c) {
-    woodNote(c, { freq: 293.66, duration: 0.21, gain: 0.09, slide: 1 })
-    woodNote(c, { freq: 440, duration: 0.25, gain: 0.08, start: 0.105, slide: 1 })
-    woodNote(c, { freq: 587.33, duration: 0.36, gain: 0.085, start: 0.21, slide: 1 })
   },
   perfect (c) {
     ;[210, 264.6, 315, 420].forEach((freq, i) => woodNote(c, { freq, duration: i === 3 ? 0.36 : 0.13, gain: i === 3 ? 0.105 : 0.09, start: i * 0.115, slide: 1 }))
@@ -137,15 +149,31 @@ const SOUNDS = {
   },
 }
 
-// play(kind, { sounds }) : joue le son `kind` ('move' | 'capture' | 'check' | 'error' | 'success') si
+export function moveCue(move, playerColor) {
+  const opponent = playerColor && move.color !== playerColor
+  if (move.san.endsWith('#')) return opponent ? 'mateLost' : 'mate'
+  if (move.captured) return opponent ? 'captureLost' : 'capture'
+  return move.san.endsWith('+') ? 'check' : 'move'
+}
+
+export function playMove(move, { playerColor, sounds } = {}) {
+  return play(moveCue(move, playerColor), { sounds })
+}
+
+// play(kind, { sounds }) : joue un son du plateau ou du jeu si
 // `sounds` (réglage utilisateur, par défaut activé) n'est pas explicitement coupé, et si unlock() a
 // déjà été appelé. Ne lève jamais : contexte absent, navigateur sans Web Audio, réglage coupé, son
 // inconnu -> silence, jamais bloquant pour l'entraînement.
 export async function play (kind, { sounds = true, ...opts } = {}) {
   if (!sounds) return
-  const fn = SOUNDS[kind]
-  if (!fn) return
-  try { fn(await ready(), opts) } catch { /* Le jeu reste jouable si la sortie audio échoue. */ }
+  const variants = Object.hasOwn(boardSamples, kind) ? boardSamples[kind] : null
+  const effect = Object.hasOwn(SOUNDS, kind) ? SOUNDS[kind] : null
+  if (!variants && !effect) return
+  try {
+    const c = await ready()
+    if (variants) await playBoardSample(c, kind, variants)
+    else effect(c, opts)
+  } catch { /* Le jeu reste jouable si la sortie audio échoue. */ }
 }
 
 // test() : son de test (bouton "Tester le son" des réglages, spec 15.4). Appelle unlock() lui-même :
@@ -160,6 +188,6 @@ export async function test () {
     ready(),
     new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('AudioContext : reprise trop longue')), 5000) }),
   ]).finally(() => clearTimeout(timer))
-  SOUNDS.perfect(c)
+  await playBoardSample(c, 'capture', boardSamples.capture)
   return c
 }

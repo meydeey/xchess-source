@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { Chess } from 'chess.js'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { mateMoves, playUci, puzzleStart, selectPuzzle } from '../src/core/puzzles.js'
+import { MATE_LEVEL_MINIMUMS, mateLevelOf, mateMoves, playUci, puzzleStart, selectPuzzle } from '../src/core/puzzles.js'
 
 const mate = { id: 'mate', fen: '3q1k2/pp6/2p1B1Qp/2Pp4/3b4/7P/P4PP1/6K1 b - - 1 32', moves: ['d8e7', 'g6g8'], themes: ['mateIn1'], cat: 'attack', rating: 900 }
 const control = { id: 'control', fen: '8/p6R/kp6/8/1PK2n2/7p/7r/8 b - - 5 45', moves: ['h2e2', 'b4b5', 'a6a5', 'h7a7'], themes: ['mateIn2'], cat: 'attack', rating: 899, control: true }
@@ -10,16 +10,31 @@ const control = { id: 'control', fen: '8/p6R/kp6/8/1PK2n2/7p/7r/8 b - - 5 45', m
 describe('exercices', () => {
   test('le pack livré respecte son index et couvre les catégories', () => {
     const index = JSON.parse(readFileSync(new URL('../public/packs/index.json', import.meta.url)))
-    expect(index.packs).toHaveLength(3)
+    expect(index.packs).toHaveLength(5)
     const ids = new Set()
+    const sourceIds = new Set()
     for (const manifest of index.packs) {
       const content = readFileSync(new URL(`../public/packs/${manifest.file}`, import.meta.url))
       const pack = JSON.parse(content)
       expect(content.length).toBe(manifest.bytes)
       expect(createHash('sha256').update(content).digest('hex')).toBe(manifest.sha256)
       expect(pack.puzzles.length).toBe(manifest.count)
-      for (const puzzle of pack.puzzles) { expect(ids.has(puzzle.id)).toBe(false); ids.add(puzzle.id) }
-      if (manifest.minRating) {
+      for (const puzzle of pack.puzzles) {
+        expect(ids.has(puzzle.id)).toBe(false)
+        ids.add(puzzle.id)
+        const sourceId = puzzle.id.split('@')[0]
+        if (manifest.mode === 'mate1' || manifest.minRating === 2800) expect(sourceIds.has(sourceId)).toBe(false)
+        sourceIds.add(sourceId)
+      }
+      if (manifest.mode === 'mate1') {
+        expect(pack.puzzles).toHaveLength(7200)
+      } else if (manifest.minRating === 2800) {
+        expect(pack.puzzles).toHaveLength(1600)
+        expect(pack.puzzles.every((p) => p.rating >= 2800 && p.rating <= 3000)).toBe(true)
+        for (const cat of ['attack', 'defense', 'technique', 'tactics']) {
+          expect(pack.puzzles.some((p) => p.cat === cat && p.rating === 3000)).toBe(true)
+        }
+      } else if (manifest.minRating) {
         expect(pack.puzzles.every((p) => p.rating >= 1700 && p.rating < 2800)).toBe(true)
         expect(Object.values(pack.header.coverage).every((count) => count >= 100)).toBe(true)
       } else if (manifest.file === 'puzzles-2026-09.json') {
@@ -39,6 +54,27 @@ describe('exercices', () => {
       expect(playUci(chess, puzzle.moves[1])).toBeTruthy()
       expect(chess.isCheckmate()).toBe(true)
     }
+  })
+  test('all new mate boards are distinct and equally distributed by rating band and color', () => {
+    const packs = JSON.parse(readFileSync(new URL('../public/packs/index.json', import.meta.url))).packs
+    const positions = new Set()
+    const coverage = new Map()
+    for (const { file, mode } of packs) {
+      const { puzzles } = JSON.parse(readFileSync(new URL(`../public/packs/${file}`, import.meta.url)))
+      for (const puzzle of puzzles.filter((item) => item.themes.includes('mateIn1'))) {
+        const { fen, side } = puzzleStart(puzzle)
+        const key = fen.split(' ', 4).join(' ')
+        if (mode === 'mate1') {
+          expect(positions.has(key)).toBe(false)
+          expect(puzzle.moves).toHaveLength(2)
+          const band = `${mateLevelOf(puzzle.rating)}:${side}`
+          coverage.set(band, (coverage.get(band) ?? 0) + 1)
+        }
+        positions.add(key)
+      }
+    }
+    expect(coverage.size).toBe(MATE_LEVEL_MINIMUMS.length * 2)
+    expect([...coverage.values()].every((count) => count === 600)).toBe(true)
   })
   test('le coup adverse est joué avant que le joueur réponde', () => {
     const start = puzzleStart(mate)

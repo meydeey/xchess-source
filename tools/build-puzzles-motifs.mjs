@@ -88,7 +88,8 @@ if (Object.values(coverage).some((n) => n < 500)) throw new Error(`Couverture in
 const content = JSON.stringify({ header: { version: VERSION, source: 'lichess_db_puzzle.csv.zst', sourceSha256: sourceHash.digest('hex'), coverage }, puzzles })
 writeFileSync(OUTPUT, content)
 const index = JSON.parse(readFileSync(INDEX))
-index.version = VERSION
-index.packs = [index.packs[0], { file: 'puzzles-motifs-2026-10.json', bytes: Buffer.byteLength(content), sha256: createHash('sha256').update(content).digest('hex'), count: puzzles.length }, ...index.packs.filter((p) => p.minRating)]
+index.version = index.version > VERSION ? index.version : VERSION
+const manifest = { file: 'puzzles-motifs-2026-10.json', bytes: Buffer.byteLength(content), sha256: createHash('sha256').update(content).digest('hex'), count: puzzles.length }
+index.packs = [index.packs[0], manifest, ...index.packs.slice(1).filter((p) => p.file !== manifest.file)]
 writeFileSync(INDEX, JSON.stringify(index))
 console.log(JSON.stringify({ added: puzzles.length, total: index.packs.reduce((sum, p) => sum + p.count, 0), coverage }))

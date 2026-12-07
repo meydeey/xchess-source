@@ -1,4 +1,4 @@
-Release: `ca2552257e26`
+Release: `270ddc23091c`
 
 # XChess source
 
@@ -9,3 +9,5 @@ The application is built with Bun, Vite, JavaScript, Rust and Tauri 2. `RELEASE_
 The `third_party/` directory contains the source archives for the GPL components bundled with XChess. Their origins and SHA-256 checksums are listed in `THIRD_PARTY_SOURCES.md`. The application data under `catalog/` and `public/` is included so the web build can reproduce the distributed catalog and puzzle packs.
 
 The release snapshot omits private development notes, machine configuration and Git history. For the exact release, use the tag linked from Settings.
+
+Music tracks 11 to 20 are separate audio assets and are not part of this snapshot: their provider terms do not allow a public music library. The app builds and runs without them, and the player reports a missing track. Two repository tests that check for every audio file fail without them.

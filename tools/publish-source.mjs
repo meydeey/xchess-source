@@ -28,6 +28,8 @@ if (output('git', ['status', '--porcelain'])) throw new Error('Commit all change
 const allow = ['src', 'src-tauri', 'public', 'catalog', 'tools', 'tests', 'index.html', 'package.json', 'bun.lock', 'vite.config.js', '.gitignore', 'LICENSE', 'NOTICE.md', 'SOURCE.md', 'THIRD_PARTY_SOURCES.md']
 const files = execFileSync('git', ['ls-files', '-z', '--', ...allow], { cwd: root, maxBuffer: 8 * 1024 * 1024 })
   .toString().split('\0').filter(Boolean)
+  // ElevenLabs tracks ship in the app but are never offered as a standalone public library.
+  .filter((path) => !/^public\/music\/(1[1-9]|20)\.mp3$/.test(path))
 const excluded = files.filter((path) => path.startsWith('docs/') || path.startsWith('supabase/') || path.includes('.infisical') || path.includes('.env') || path.includes('HANDOFF') || path.includes('AGENTS'))
 if (excluded.length) throw new Error(`Unsafe source selection: ${excluded.join(', ')}`)
 

@@ -5,7 +5,8 @@
 // - Fichiers du site : cache d'abord, réseau ensuite, mis en cache au passage.
 const CACHE = 'xchess-__XCHESS_RELEASE__'
 const INFO_PAGES = ['./support.html', './privacy.html']
-const SHELL = ['./', ...INFO_PAGES, './info.css', './manifest.webmanifest', './favicon.ico', './favicon.svg', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './engine/stockfish-19-lite-single.js', './engine/stockfish-19-lite-single.wasm', './packs/index.json', './packs/puzzles-2026-09.json', './packs/puzzles-motifs-2026-10.json', './packs/puzzles-advanced-2026-10.json']
+const PACKS = ['index', 'puzzles-2026-09', 'puzzles-motifs-2026-10', 'puzzles-advanced-2026-10', 'puzzles-mate1-2026-12', 'puzzles-expert-2026-12']
+const SHELL = ['./', ...INFO_PAGES, './info.css', './manifest.webmanifest', './favicon.ico', './favicon.svg', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './engine/stockfish-19-lite-single.js', './engine/stockfish-19-lite-single.wasm', ...PACKS.map((name) => `./packs/${name}.json`)]
 const SCENES = ['daily', 'throne', 'opening', 'mixed', 'attack', 'tactics', 'defense', 'technique', 'motifs', 'mate1', 'series', 'timed', 'rush', 'arena']
 const OBJECTS = [
   ...Array.from({ length: 11 }, (_, index) => `rank-${index}`), ...Array.from({ length: 5 }, (_, index) => `tier-${index + 1}`),
@@ -20,7 +21,7 @@ const ART = [
   ...OBJECTS.map((name) => `./art/objects/${name}.webp`),
   ...COACHES,
 ]
-const MUSIC = Array.from({ length: 10 }, (_, i) => `./music/${String(i + 1).padStart(2, '0')}.mp3`)
+const MUSIC = Array.from({ length: 20 }, (_, i) => `./music/${String(i + 1).padStart(2, '0')}.mp3`)
 // The path carries the pack version: voices outlive a build, a v2 pack replaces this whole cache.
 const VOICES = 'xchess-voices-v1'
 const VOICE_LOCALES = ['en', 'fr', 'es', 'pt-BR', 'de']

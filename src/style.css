@@ -1218,6 +1218,7 @@ kbd { font-family: var(--f-mono); font-size: 10px; padding: 1px 4px; border: 1px
   transition: opacity 0.35s ease, transform 0.35s ease;
 }
 .game-toast:hover { text-decoration: none; }
+.game-toast:not(a) { pointer-events: none; }
 .game-toast b { font-size: 13.5px; }
 .game-toast span { font-size: 12.5px; color: var(--muted); }
 .game-toast[data-tone='trophy'] {

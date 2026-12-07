@@ -104,8 +104,7 @@ export function mountPlay(host, { fen, sideEn, engine, elo, onOver, t, getSounds
     feedbackEl.textContent = text
   }
   function playMoveSound(mv) {
-    const kind = chess.inCheck() ? 'check' : mv.captured ? 'capture' : 'move'
-    sound.play(kind, { sounds: getSounds() })
+    sound.playMove(mv, { playerColor: sideEn[0], sounds: getSounds() })
   }
   function renderSheet() {
     sheetEl.innerHTML = ''
@@ -169,7 +168,6 @@ export function mountPlay(host, { fen, sideEn, engine, elo, onOver, t, getSounds
       message = t(myWin ? 'play.win' : 'play.lose')
       tone = myWin ? 'good' : 'bad'
       coach?.show(myWin ? 'celebration' : 'frustrated', t(myWin ? 'rd.play.mood.celebration' : 'play.over'))
-      sound.play(myWin ? 'success' : 'error', { sounds: getSounds() })
     } else {
       message = t(res.key)
     }

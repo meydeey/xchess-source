@@ -72,7 +72,7 @@ export function createGame({ state, store, persister, journal = null, navigate }
     if (!journal) legacyActivity = [...legacyActivity, event]
     const saved = save(event, legacyActivity)
     const after = derive()
-    if (before) celebrate(before, after)
+    if (before) celebrate(before, after, event.kind)
     for (const fn of listeners) fn(after)
     return { state: after, saved }
   }
@@ -197,7 +197,7 @@ export function createGame({ state, store, persister, journal = null, navigate }
   }
 
   // ---------- célébrations ----------
-  function celebrate(before, after) {
+  function celebrate(before, after, eventKind) {
     const sounds = state.settings.sounds
     const queue = []
     const doneBefore = new Set(before.today.quests.filter((q) => q.done).map((q) => q.id))
@@ -222,10 +222,14 @@ export function createGame({ state, store, persister, journal = null, navigate }
     if (after.today.chest.available && !before.today.chest.available) {
       queue.push({ tone: 'chest', title: tr('game.chestReady'), text: tr('game.chestChallenges'), href: '#/progress/path' })
     }
+    if (after.level.level > before.level.level) {
+      if (eventKind === 'puzzle') {
+        queue.push({ tone: 'goal', title: tr('today.level', { level: after.level.level }), text: tr('game.todayXp', { xp: after.today.xp }) })
+      } else setTimeout(() => levelUp(after.level), 1200)
+    }
     queue.forEach((t, i) => setTimeout(() => toast(t), i * 700))
     if (queue.some((t) => t.tone === 'trophy')) setTimeout(() => sound.play('achievement', { sounds }), 700)
     else if (queue.length) setTimeout(() => sound.play('quest', { sounds }), 700)
-    if (after.level.level > before.level.level) setTimeout(() => levelUp(after.level), 1200)
   }
 
   function toast({ tone, title, text, href, icon }) {
@@ -243,6 +247,10 @@ export function createGame({ state, store, persister, journal = null, navigate }
     host.append(el)
     setTimeout(() => el.classList.add('out'), TOAST_MS)
     setTimeout(() => el.remove(), TOAST_MS + 400)
+  }
+
+  function celebratePuzzleStreak(count) {
+    toast({ tone: 'trophy', title: tr('exercises.streakBravo', { count }), text: tr('exercises.streakDetail'), icon: 'streak' })
   }
 
   function levelUp(level) {
@@ -279,6 +287,7 @@ export function createGame({ state, store, persister, journal = null, navigate }
     recordLine,
     recordRush,
     recordPuzzle,
+    celebratePuzzleStreak,
     recordDrill,
     ensureQuests,
     openChest,

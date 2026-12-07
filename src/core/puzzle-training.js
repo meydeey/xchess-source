@@ -1,11 +1,12 @@
 // Cote d'entraînement interne. Les résultats sont rejoués depuis le journal, sans modifier l'Elo
 // déclaré par le joueur. Les répétitions d'une même position servent la mémoire, pas la cote.
-import { selectPuzzle } from './puzzles.js'
+import { puzzleIdentity, selectPuzzle } from './puzzles.js'
 
 const CATEGORIES = ['attack', 'tactics', 'defense', 'technique']
 const SCALE = 173.7178
 const TAU = 0.5
 const START = { rating: 1000, rd: 350, volatility: 0.06, count: 0 }
+export const MAX_TRAINING_RATING = 3000
 const BASE_WEIGHTS = { attack: 40, tactics: 25, defense: 20, technique: 15 }
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
 
@@ -48,61 +49,91 @@ export function glickoPuzzleResult(player, puzzleRating, won) {
   const phiStar = Math.sqrt(phi ** 2 + nextSigma ** 2)
   const nextPhi = 1 / Math.sqrt(1 / phiStar ** 2 + 1 / variance)
   const nextMu = mu + nextPhi ** 2 * g * ((won ? 1 : 0) - expected)
-  return { rating: clamp(nextMu * SCALE + 1500, 400, 2799), rd: clamp(nextPhi * SCALE, 30, 350), volatility: nextSigma, count: (player.count || 0) + 1 }
+  return { rating: clamp(nextMu * SCALE + 1500, 400, MAX_TRAINING_RATING), rd: clamp(nextPhi * SCALE, 30, 350), volatility: nextSigma, count: (player.count || 0) + 1 }
 }
 
 function orderedAttempts(attempts) {
   return [...attempts].filter((entry) => entry?.ref).sort((a, b) => (a.at || 0) - (b.at || 0) || String(a.id || '').localeCompare(String(b.id || '')))
 }
 
-export function derivePuzzleTraining(attempts = []) {
-  const result = Object.fromEntries(CATEGORIES.map((cat) => [cat, { ...START }]))
+function rateAttempt(player, attempt) {
+  return glickoPuzzleResult(player, attempt.rating, attempt.result === 'solved' && !(attempt.errors > 0))
+}
+
+function ratedAttempts(attempts) {
   const seen = new Set()
-  for (const attempt of orderedAttempts(attempts)) {
-    if (!result[attempt.cat] || seen.has(attempt.ref)) continue
-    seen.add(attempt.ref)
-    if (attempt.aided || !Number.isFinite(attempt.rating)) continue
-    const won = attempt.result === 'solved' && !(attempt.errors > 0)
-    result[attempt.cat] = glickoPuzzleResult(result[attempt.cat], attempt.rating, won)
+  return orderedAttempts(attempts).filter((attempt) => {
+    const id = puzzleIdentity(attempt.ref)
+    if (seen.has(id) || attempt.aided || !Number.isFinite(attempt.rating)) return false
+    seen.add(id)
+    return true
+  })
+}
+
+export function deriveMateTraining(attempts = [], { elo = 400, source = 'chesscom', maxRating = MAX_TRAINING_RATING } = {}) {
+  const relevant = attempts.filter((attempt) => ['mate1', 'mate1-series', 'mate1-timed'].includes(attempt?.mode) ||
+    (attempt?.mode === 'theme' && attempt.theme === 'mateIn1'))
+  const start = { ...START, rating: clamp(initialTarget(elo, source) - 100, 500, Math.min(maxRating, 1900)), rd: 125 }
+  return ratedAttempts(relevant).reduce((player, attempt) => {
+    const next = rateAttempt(player, attempt)
+    return { ...next, rating: Math.min(next.rating, maxRating) }
+  }, start)
+}
+
+export function derivePuzzleTraining(attempts = [], { elo, source = 'chesscom' } = {}) {
+  const start = elo == null ? START : { ...START, rating: initialTarget(elo, source), rd: 125 }
+  const result = Object.fromEntries(CATEGORIES.map((cat) => [cat, { ...start }]))
+  for (const attempt of ratedAttempts(attempts.filter((item) => CATEGORIES.includes(item?.cat)))) {
+    result[attempt.cat] = rateAttempt(result[attempt.cat], attempt)
   }
   return result
 }
 
+function initialTarget(elo, source) {
+  return clamp(Math.round((Number(elo) || 400) + (source === 'lichess' ? 100 : 200)), 550, MAX_TRAINING_RATING)
+}
+
 export function trainingTarget(category, elo = 400, source = 'chesscom') {
-  if (!category || category.count < 10) return clamp(Math.round((Number(elo) || 400) + (source === 'lichess' ? 150 : 400)), 600, 2799)
-  return clamp(Math.round(category.rating - 190), 400, 2799)
+  return Math.round(category?.rating ?? initialTarget(elo, source))
 }
 
 export function needsPuzzleGuidance(category, elo = 400, source = 'chesscom') {
-  if (!category || category.count < 10) return (Number(elo) || 400) < (source === 'lichess' ? 1350 : 1200)
-  return category.rating < 1100
+  return trainingTarget(category, elo, source) < 1100
 }
 
 function dueRetry(puzzles, attempts, recent) {
   const sorted = orderedAttempts(attempts)
   const latest = new Map()
-  sorted.forEach((attempt, index) => latest.set(attempt.ref, { attempt, index }))
-  const byId = new Map(puzzles.map((item) => [item.id, item]))
-  return [...latest.values()]
-    .filter(({ attempt, index }) =>
-      (attempt.result !== 'solved' || attempt.errors > 0) && sorted.length - index - 1 >= 3 && !recent.includes(attempt.ref) && byId.has(attempt.ref))
-    .sort((a, b) => a.index - b.index)
-    .map(({ attempt }) => byId.get(attempt.ref))
+  sorted.forEach((attempt, index) => latest.set(puzzleIdentity(attempt.ref), { attempt, index }))
+  const byId = new Map(puzzles.map((item) => [puzzleIdentity(item.id), item]))
+  const recentIds = new Set(recent.map(puzzleIdentity))
+  return [...latest]
+    .filter(([id, { attempt, index }]) =>
+      (attempt.result !== 'solved' || attempt.errors > 0) && sorted.length - index - 1 >= 3 && !recentIds.has(id) && byId.has(id))
+    .sort((a, b) => a[1].index - b[1].index)
+    .map(([id]) => byId.get(id))
 }
 
 export function chooseTrainingPuzzle(puzzles, {
   mode: requestedMode = 'mixed', theme = null, attempts = [], recent = [], turn = 0,
-  elo = 400, source = 'chesscom', random = Math.random,
+  elo = 400, source = 'chesscom', random = Math.random, mateTraining, training,
 } = {}) {
   const mode = theme === 'mateIn1' ? 'mate1' : requestedMode
-  const training = derivePuzzleTraining(attempts)
+  const ratingWindow = 60
+  const seen = new Set(attempts.filter((attempt) => attempt?.ref).map((attempt) => puzzleIdentity(attempt.ref)))
+  if (mode === 'mate1') return selectPuzzle(puzzles, {
+    mode, target: trainingTarget(mateTraining ?? deriveMateTraining(attempts, { elo, source })),
+    ratingWindow, recent, seen, random,
+  })
+  training ??= derivePuzzleTraining(attempts, { elo, source })
   const pool = theme ? puzzles.filter((item) => item.themes.includes(theme)) : puzzles
   if (!pool.length) return null
   if (mode === 'mixed' && turn % 4 === 3) {
     const due = dueRetry(pool, attempts, recent)
+      .filter((item) => Math.abs(item.rating - trainingTarget(training[item.cat], elo, source)) <= 150)
     if (due.length) return due[0]
   }
-  let category = mode === 'mate1' ? 'attack' : mode
+  let category = mode
   if (mode === 'mixed') {
     const available = CATEGORIES.filter((cat) => pool.some((item) => item.cat === cat))
     if (!available.length) return null
@@ -118,11 +149,5 @@ export function chooseTrainingPuzzle(puzzles, {
     }
   }
   const target = trainingTarget(training[category], elo, source)
-  const candidatePool = mode === 'mate1' ? pool : pool.filter((item) => item.cat === category)
-  const seen = new Set(attempts.map((attempt) => attempt.ref))
-  const fresh = candidatePool.filter((item) => !seen.has(item.id))
-  const options = { mode: mode === 'mate1' ? 'mate1' : 'mixed', target, recent, random }
-  if (!fresh.length) return selectPuzzle(candidatePool, options)
-  const chosen = selectPuzzle(fresh, options)
-  return chosen ?? selectPuzzle(candidatePool.filter((item) => seen.has(item.id)), options)
+  return selectPuzzle(pool, { mode: category, target, recent, random, seen, ratingWindow })
 }

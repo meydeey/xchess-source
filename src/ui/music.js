@@ -1,6 +1,8 @@
 const titles = [
   'Un coup d’avance', 'La Diagonale', 'En réserve', 'Le Centre', 'La Case faible',
   'Trait aux Blancs', 'La Tour silencieuse', 'Le Cavalier de nuit', 'Dernière Case', 'La Partie d’après',
+  'Le Fianchetto', 'Prophylaxie', 'Le Roque', 'Zugzwang', 'Le Pion passé',
+  'L’Échiquier sous la pluie', 'La Paire de fous', 'Tempo', 'Finale de tours', 'L’Analyse',
 ]
 
 export const MUSIC_TRACKS = titles.map((title, index) => ({

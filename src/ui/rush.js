@@ -205,7 +205,7 @@ export async function mount(host, ctx) {
     if (mv.san === expected) {
       st.score++
       st.streak++
-      sound.play(mv.captured ? 'capture' : 'move', { sounds: getSounds() })
+      sound.playMove(mv, { sounds: getSounds() })
       flash('good')
       float('+1')
       if (st.streak % RUSH.bonusEvery === 0) {

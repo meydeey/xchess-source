@@ -3,8 +3,8 @@ import { Chess } from 'chess.js'
 import 'chessground/assets/chessground.base.css'
 import 'chessground/assets/chessground.cburnett.css'
 import '../visual-exercises.css'
-import { PUZZLE_MODES, playUci, puzzleStart } from '../core/puzzles.js'
-import { chooseTrainingPuzzle, derivePuzzleTraining, needsPuzzleGuidance, trainingTarget } from '../core/puzzle-training.js'
+import { PUZZLE_MODES, playUci, puzzleIdentity } from '../core/puzzles.js'
+import { chooseTrainingPuzzle, deriveMateTraining, derivePuzzleTraining, needsPuzzleGuidance, trainingTarget } from '../core/puzzle-training.js'
 import { CHALLENGE_STAGES } from '../core/challenges.js'
 import * as sound from './sound.js'
 import { showPromotion } from './promotion.js'
@@ -87,17 +87,17 @@ function solutionLine(puzzle) {
 }
 
 const packPromises = new Map()
-async function loadPack(includeAdvanced = false) {
-  const key = includeAdvanced ? 'advanced' : 'base'
+async function loadPack(includeMate1 = false) {
+  const key = includeMate1 ? 'mate1' : 'general'
   if (!packPromises.has(key)) packPromises.set(key, (async () => {
     const indexResponse = await fetch(new URL('packs/index.json', document.baseURI))
     if (!indexResponse.ok) throw new Error('exercises.indexUnavailable')
     const index = await indexResponse.json()
-    const manifests = index.packs?.filter((pack) => includeAdvanced || !pack.minRating)
+    const manifests = index.packs?.filter((pack) => includeMate1 ? (pack.minRating ?? 0) < 2800 : !pack.mode)
     if (!Array.isArray(manifests) || !manifests.length) throw new Error('exercises.indexInvalid')
-    const packs = []
+    const puzzles = new Map()
     for (const manifest of manifests) {
-      if (!/^puzzles(?:-advanced|-motifs)?-[\d-]+\.json$/.test(manifest?.file)) throw new Error('exercises.indexInvalid')
+      if (!/^puzzles(?:-advanced|-expert|-mate1|-motifs)?-[\d-]+\.json$/.test(manifest?.file)) throw new Error('exercises.indexInvalid')
       const response = await fetch(new URL(`packs/${manifest.file}`, document.baseURI))
       if (!response.ok) throw new Error('exercises.packUnavailable')
       const bytes = await response.arrayBuffer()
@@ -108,9 +108,13 @@ async function loadPack(includeAdvanced = false) {
       }
       const pack = JSON.parse(new TextDecoder().decode(bytes))
       if (!Array.isArray(pack.puzzles) || pack.puzzles.length !== manifest.count) throw new Error('exercises.packInvalid')
-      packs.push(pack)
+      for (const puzzle of pack.puzzles) {
+        if (includeMate1 && !puzzle.themes.includes('mateIn1')) continue
+        const id = puzzleIdentity(puzzle.id)
+        if (!puzzles.has(id)) puzzles.set(id, puzzle)
+      }
     }
-    return { version: index.version, puzzles: packs.flatMap((pack) => pack.puzzles), total: manifests.reduce((sum, pack) => sum + pack.count, 0) }
+    return { version: index.version, puzzles: [...puzzles.values()] }
   })())
   try { return await packPromises.get(key) } catch (error) { packPromises.delete(key); throw error }
 }
@@ -138,10 +142,12 @@ export async function mount(host, ctx) {
   }
   host.innerHTML = `<p class="empty">${t('exercises.loading')}</p>`
   const attempts = await ctx.getPuzzleAttempts()
-  const training = derivePuzzleTraining(attempts)
-  const includeAdvanced = mode === 'theme' || !!challengeStage || (!mode.startsWith('mate1') && Object.values(training).some((category) => trainingTarget(category, ctx.state.settings.elo, ctx.state.settings.eloSource) > 1650))
+  const selectionMode = mode.startsWith('mate1') || theme === 'mateIn1' ? 'mate1' : mode === 'theme' ? 'mixed' : mode
+  const isMate = selectionMode === 'mate1'
+  const isRun = EXTRA_MODES.includes(mode)
+  const ratingSettings = { elo: ctx.state.settings.elo, source: ctx.state.settings.eloSource }
   let puzzlesPack
-  try { puzzlesPack = await loadPack(includeAdvanced) } catch (error) {
+  try { puzzlesPack = await loadPack(isMate) } catch (error) {
     host.innerHTML = `
       <h1>${t('exercises.title')}</h1>
       <p class="empty" role="status"></p>
@@ -156,7 +162,11 @@ export async function mount(host, ctx) {
     return { destroy() {} }
   }
   const { state, game, savePuzzleAttempt, setActions } = ctx
-  const selectionMode = mode.startsWith('mate1') || theme === 'mateIn1' ? 'mate1' : mode === 'theme' ? 'mixed' : mode
+  const mateMaxRating = isMate ? Math.max(...puzzlesPack.puzzles.map((puzzle) => puzzle.rating)) : undefined
+  const mateSettings = { ...ratingSettings, maxRating: mateMaxRating }
+  let runAttempts = []
+  let training = isMate ? null : derivePuzzleTraining(attempts, ratingSettings)
+  let mateTraining = isMate ? deriveMateTraining(isRun ? runAttempts : attempts, mateSettings) : null
   const modeKey = mode === 'theme' ? (selectionMode === 'mate1' ? 'mate1' : 'themes') : mode
   const challengePool = challengeStage ? puzzlesPack.puzzles.filter((puzzle) => puzzle.rating >= challengeStage.min && puzzle.rating <= challengeStage.max) : puzzlesPack.puzzles
   let guided = false
@@ -165,7 +175,7 @@ export async function mount(host, ctx) {
     <div class="exercise-page" data-hue="${HUE[modeKey]}">
       <header class="exercise-head exercise-toolbar">
         <div class="exercise-identity"><h1 class="exercise-title">${mode === 'theme' ? t(`theme.${theme}`) : challengeStage ? `${t(`mode.${mode}`)} · ${t(`path.stage.${challengeStage.id}`)}` : t(`mode.${mode}`)}</h1></div>
-        <div class="exercise-run-meta"><span class="exercise-record" ${EXTRA_MODES.includes(mode) ? '' : 'hidden'}>${t('exercises.bestRecord', { count: state.settings[mode === 'mate1-series' ? 'mate1SeriesBest' : 'mate1TimedBest'] || 0 })}</span><span class="exercise-timer mono" ${mode === 'mate1-timed' ? '' : 'hidden'}>3:00</span><p class="exercise-score mono" aria-live="polite">${t('exercises.score', { solved: 0, played: 0 })}</p></div>
+        <div class="exercise-run-meta"><span class="exercise-record" ${isRun ? '' : 'hidden'}>${t('exercises.bestRecord', { count: state.settings[mode === 'mate1-series' ? 'mate1SeriesBest' : 'mate1TimedBest'] || 0 })}</span><span class="exercise-timer mono" ${mode === 'mate1-timed' ? '' : 'hidden'}>3:00</span><p class="exercise-score mono" aria-live="polite"></p></div>
       </header>
       <div class="drill-host exercise-stage">
         <section class="board-col">
@@ -200,7 +210,11 @@ export async function mount(host, ctx) {
   const nextEl = host.querySelector('.btn-next')
   const autoNextEl = host.querySelector('.exercise-auto-next input')
   const promotionEl = host.querySelector('.promotion-choices')
-  const st = { puzzle: null, chess: null, orientation: 'white', index: 1, recent: [], turn: 0, played: 0, solved: 0, seriesMistakes: 0, runStartedAt: 0, runEnded: false, errors: 0, hints: 0, startedAt: 0, complete: false, busy: false, timer: null, clock: null, pendingPromotion: null }
+  const st = {
+    puzzle: null, chess: null, orientation: 'white', index: 1, recent: [], turn: 0, played: 0, solved: 0,
+    xp: 0, cleanStreak: 0, seriesMistakes: 0, runStartedAt: 0, runEnded: false, errors: 0, hints: 0,
+    startedAt: 0, complete: false, busy: false, timer: null, clock: null, pendingPromotion: null, saving: false, destroyed: false,
+  }
   const cg = Chessground(boardEl, {
     coordinates: true,
     animation: { enabled: true, duration: 100 },
@@ -220,8 +234,19 @@ export async function mount(host, ctx) {
     feedbackEl.textContent = text
   }
   function currentMotif() {
-    if (selectionMode === 'mate1') return 'mateIn1'
+    if (isMate) return 'mateIn1'
     return mode === 'theme' ? theme : primaryTheme(st.puzzle)
+  }
+  function updateRating() {
+    const estimate = mateTraining ?? training[st.puzzle.cat]
+    guided = needsPuzzleGuidance(estimate)
+    ratingEl.textContent = `${t('exercises.difficulty', { rating: st.puzzle.rating })} · ${t('exercises.trainingRating', { rating: trainingTarget(estimate) })}`
+  }
+  function updateScore() {
+    scoreEl.textContent = `${t('exercises.score', { solved: st.solved, played: st.played })} · ${st.xp} XP`
+  }
+  function playMoveSound(move) {
+    sound.playMove(move, { playerColor: st.orientation[0], sounds: state.settings.sounds })
   }
   function boardState(lastMove) {
     cg.set({
@@ -256,14 +281,22 @@ export async function mount(host, ctx) {
     if (remaining === 0) endRun('exercises.timeEnd')
   }
   function next() {
+    if (st.saving || st.destroyed) return
+    if (!st.complete) st.cleanStreak = 0
     clearTimeout(st.timer)
     if (st.runEnded) {
       st.runEnded = false
       st.played = 0
       st.solved = 0
+      st.xp = 0
+      st.cleanStreak = 0
       st.seriesMistakes = 0
       st.runStartedAt = 0
-      scoreEl.textContent = t('exercises.score', { solved: 0, played: 0 })
+      if (isRun) {
+        runAttempts = []
+        mateTraining = deriveMateTraining(runAttempts, mateSettings)
+      }
+      updateScore()
     }
     if (mode === 'mate1-timed' && !st.runStartedAt) {
       st.runStartedAt = Date.now()
@@ -273,9 +306,10 @@ export async function mount(host, ctx) {
     nextEl.textContent = t('exercises.next')
     st.puzzle = chooseTrainingPuzzle(challengePool, {
       mode: selectionMode, theme: mode === 'theme' ? theme : null, attempts, recent: st.recent, turn: st.turn,
-      elo: state.settings.elo, source: state.settings.eloSource,
+      training, mateTraining, ...ratingSettings,
     })
     if (!st.puzzle) {
+      clearInterval(st.clock)
       feedback('bad', t('exercises.none'))
       return
     }
@@ -294,31 +328,29 @@ export async function mount(host, ctx) {
     explanationEl.hidden = true
     hintEl.hidden = false
     nextEl.hidden = true
-    st.orientation = puzzleStart(st.puzzle).side
+    st.orientation = st.chess.turn() === 'w' ? 'white' : 'black'
     cg.set({ orientation: st.orientation })
     boardState([last.from, last.to])
     cg.setAutoShapes([])
-    const categoryTraining = training[st.puzzle.cat]
-    guided = needsPuzzleGuidance(categoryTraining, state.settings.elo, state.settings.eloSource)
-    ratingEl.textContent = `${t('exercises.difficulty', { rating: st.puzzle.rating })} · ${categoryTraining.count < 10 ? t('exercises.calibrating') : t('exercises.trainingRating', { rating: Math.round(categoryTraining.rating) })}`
-    promptEl.textContent = t(selectionMode === 'mate1' ? 'exercises.mateQuestion' : guided ? 'exercises.guidedQuestion' : 'exercises.moveQuestion')
+    updateRating()
+    promptEl.textContent = t(isMate ? 'exercises.mateQuestion' : guided ? 'exercises.guidedQuestion' : 'exercises.moveQuestion')
     feedback('neutral', t('exercises.yourTurn'))
   }
-  async function finish(solved, message) {
+  async function finish(solved, message, move) {
     if (st.complete) return
     const finishedPuzzle = st.puzzle
     st.complete = true
     st.busy = false
     st.played++
     if (solved) st.solved++
-    boardState()
+    boardState(move && [move.from, move.to])
+    if (solved) cg.setAutoShapes([])
     hintEl.hidden = true
     nextEl.hidden = false
     promotionEl.hidden = true
-    scoreEl.textContent = t('exercises.score', { solved: st.solved, played: st.played })
     feedback(solved ? 'good' : 'bad', message)
     const motif = currentMotif()
-    const solution = solved && selectionMode === 'mate1' ? st.chess.history().at(-1) : solutionLine(st.puzzle)
+    const solution = solved && isMate ? st.chess.history().at(-1) : solutionLine(st.puzzle)
     explanationEl.textContent = t('exercises.explanation', { motif: motif ? t(`theme.${motif}`) : t(`mode.${st.puzzle.cat}`), solution })
     explanationEl.hidden = false
     const result = solved ? 'solved' : 'failed'
@@ -327,23 +359,38 @@ export async function mount(host, ctx) {
       rating: finishedPuzzle.rating, cat: finishedPuzzle.cat, aided: st.hints > 0, theme: motif,
       packVersion: finishedPuzzle.id.split('@')[1] || puzzlesPack.version,
     }
-    if (solved) sound.play(st.chess.isCheckmate() ? 'mate' : 'success', { sounds: state.settings.sounds })
+    if (solved) playMoveSound(move)
     else sound.play('error', { sounds: state.settings.sounds })
     if (mode === 'mate1-series') {
       st.seriesMistakes += attempt.errors
       if (st.seriesMistakes >= 3) endRun('exercises.seriesEnd')
     }
+    st.saving = true
+    nextEl.disabled = true
     let saved = false
     try {
       const res = game?.recordPuzzle?.(attempt, (activity, allActivity) => savePuzzleAttempt(attempt, activity, allActivity))
       saved = await (res?.saved ?? savePuzzleAttempt(attempt))
       if (saved) {
-        attempts.push({ ...attempt, ref: attempt.id, at: Date.now() })
-        Object.assign(training, derivePuzzleTraining(attempts))
+        st.xp += res?.xp ?? 0
+        const entry = { ...attempt, ref: attempt.id, at: Date.now() }
+        attempts.push(entry)
+        if (isRun) runAttempts.push(entry)
+        if (isMate) mateTraining = deriveMateTraining(isRun ? runAttempts : attempts, mateSettings)
+        else training = derivePuzzleTraining(attempts, ratingSettings)
       }
     } catch {
       saved = false
     }
+    st.saving = false
+    if (st.destroyed) return
+    nextEl.disabled = false
+    updateScore()
+    if (saved) {
+      updateRating()
+      st.cleanStreak = solved && !attempt.errors && !attempt.aided ? st.cleanStreak + 1 : 0
+      if (st.cleanStreak && st.cleanStreak % 5 === 0) game?.celebratePuzzleStreak?.(st.cleanStreak)
+    } else st.cleanStreak = 0
     if (!saved && st.puzzle === finishedPuzzle) feedback('bad', t('exercises.saveError'))
     if (solved && saved && st.puzzle === finishedPuzzle && !st.runEnded && autoNextEl.checked) {
       st.timer = setTimeout(() => {
@@ -371,20 +418,21 @@ export async function mount(host, ctx) {
     if (!move) { boardState(); return }
     const uci = move.from + move.to + (move.promotion || '')
     const expected = st.puzzle.moves[st.index]
-    if (selectionMode === 'mate1') {
-      if (st.chess.isCheckmate()) finish(true, t(st.errors === 0 ? 'exercises.mate' : 'exercises.mateHelp', { move: move.san }))
+    const lastMove = [move.from, move.to]
+    if (isMate) {
+      if (st.chess.isCheckmate()) finish(true, t(st.errors || st.hints ? 'exercises.mateHelp' : 'exercises.mate', { move: move.san }), move)
       else mistake()
       return
     }
     if (uci !== expected) { mistake(); return }
     st.index++
     if (st.index >= st.puzzle.moves.length || st.chess.isGameOver()) {
-      finish(true, t(st.errors === 0 ? 'exercises.good' : 'exercises.goodHelp', { move: move.san }))
+      finish(true, t(st.errors === 0 ? 'exercises.good' : 'exercises.goodHelp', { move: move.san }), move)
       return
     }
     st.busy = true
-    boardState([move.from, move.to])
-    sound.play(move.captured ? 'capture' : 'move', { sounds: state.settings.sounds })
+    boardState(lastMove)
+    playMoveSound(move)
     feedback('good', t('exercises.reply', { move: move.san }))
     st.timer = setTimeout(() => {
       const reply = playUci(st.chess, st.puzzle.moves[st.index])
@@ -392,6 +440,7 @@ export async function mount(host, ctx) {
       st.index++
       st.busy = false
       boardState([reply.from, reply.to])
+      playMoveSound(reply)
       feedback('neutral', t('exercises.followup'))
     }, 180)
   }
@@ -424,14 +473,22 @@ export async function mount(host, ctx) {
   hintEl.addEventListener('click', () => {
     if (st.complete || st.busy) return
     st.hints++
+    if (isMate) {
+      const expected = st.puzzle.moves[1]
+      const orig = expected.slice(0, 2)
+      cg.setAutoShapes([st.hints === 1 ? { orig, brush: 'blue' } : { orig, dest: expected.slice(2, 4), brush: 'green' }])
+      feedback('neutral', t(st.hints === 1 ? 'exercises.mateHintPiece' : 'exercises.mateReveal'))
+      return
+    }
     const motif = currentMotif()
     feedback('neutral', motif ? t('exercises.hintText', { hint: t(`themeHint.${motif}`) }) : t('exercises.generalHint'))
   })
   nextEl.addEventListener('click', next)
   autoNextEl.addEventListener('change', () => ctx.saveSettings({ autoNextPuzzle: autoNextEl.checked }))
   setActions({ next })
+  updateScore()
   next()
-  return { destroy() { clearTimeout(st.timer); clearInterval(st.clock); ro.disconnect(); cg.destroy() } }
+  return { destroy() { st.destroyed = true; clearTimeout(st.timer); clearInterval(st.clock); ro.disconnect(); cg.destroy() } }
 }
 
 // Finite campaign preparations share the verified packs and factual solution rendering.

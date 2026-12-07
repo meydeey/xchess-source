@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { derivePuzzleTraining, glickoPuzzleResult, trainingTarget, chooseTrainingPuzzle, needsPuzzleGuidance } from '../src/core/puzzle-training.js'
+import { deriveMateTraining, derivePuzzleTraining, glickoPuzzleResult, trainingTarget, chooseTrainingPuzzle, needsPuzzleGuidance } from '../src/core/puzzle-training.js'
 
 const event = (ref, cat, rating, result, errors = 0, at = 0, aided = false) => ({ ref, cat, rating, result, errors, at, aided })
 const puzzle = (id, cat, rating) => ({ id, cat, rating, themes: ['fork'] })
@@ -27,11 +27,15 @@ describe('adaptive puzzle training', () => {
     expect(result.defense.rating).toBeLessThan(1000)
   })
 
-  test('calibrates from declared rating, then follows the category rating', () => {
-    const start = derivePuzzleTraining([])
-    expect(trainingTarget(start.tactics, 400, 'chesscom')).toBe(800)
-    const enough = derivePuzzleTraining(Array.from({ length: 10 }, (_, i) => event(`p${i}`, 'tactics', 900, 'solved', 0, i)))
-    expect(trainingTarget(enough.tactics, 400, 'chesscom')).toBeGreaterThan(800)
+  test('starts at the declared level and adjusts in both directions from the first rated result', () => {
+    const settings = { elo: 400, source: 'chesscom' }
+    const start = derivePuzzleTraining([], settings)
+    expect(trainingTarget(start.tactics)).toBe(600)
+    const win = derivePuzzleTraining([event('win', 'tactics', 600, 'solved')], settings)
+    expect(trainingTarget(win.tactics)).toBeGreaterThan(600)
+    expect(win.defense.rating).toBe(600)
+    const loss = derivePuzzleTraining([event('loss', 'tactics', 600, 'solved', 1)], settings)
+    expect(trainingTarget(loss.tactics)).toBeLessThan(600)
   })
 
   test('returns a failed position after 3 other attempts in mixed practice', () => {
@@ -42,7 +46,7 @@ describe('adaptive puzzle training', () => {
       event('three', 'technique', 800, 'solved', 0, 4),
     ]
     const puzzles = [puzzle('miss', 'tactics', 800), puzzle('fresh', 'tactics', 800)]
-    const choice = chooseTrainingPuzzle(puzzles, { mode: 'mixed', attempts, turn: 3, recent: [], elo: 400, source: 'chesscom', random: () => 0 })
+    const choice = chooseTrainingPuzzle(puzzles, { mode: 'mixed', attempts, turn: 3, recent: [], elo: 600, source: 'chesscom', random: () => 0 })
     expect(choice?.id).toBe('miss')
   })
 
@@ -65,6 +69,32 @@ describe('adaptive puzzle training', () => {
     expect(chooseTrainingPuzzle([mate, mateInTwo], { theme: 'mateIn2', random: () => 0 })?.id).toBe('mate-in-two')
   })
 
+  test('mate rating is separate, changes with results, and ignores hints and repeats', () => {
+    const win = { ...event('a', 'attack', 500, 'solved', 0, 1), mode: 'mate1' }
+    const loss = { ...event('b', 'attack', 500, 'failed', 3, 2), mode: 'theme', theme: 'mateIn1' }
+    const unrelated = { ...win, ref: 'other', mode: 'mixed', theme: 'mateIn1', rating: 1800 }
+    const start = deriveMateTraining()
+    expect(start.rating).toBe(500)
+    const improved = deriveMateTraining([win, win, { ...loss, aided: true }, unrelated])
+    expect(improved.count).toBe(1)
+    expect(improved.rating).toBeGreaterThan(start.rating)
+    expect(deriveMateTraining([win, loss]).rating).toBeLessThan(improved.rating)
+    expect(deriveMateTraining([win], { maxRating: 520 }).rating).toBe(520)
+  })
+
+  test('progressive mates prefer fresh boards near the target and avoid session repeats', () => {
+    const item = (id, rating, moves = ['d8e7', 'g6g8']) => ({
+      ...puzzle(id, 'attack', rating), themes: ['mateIn1'], moves,
+      fen: '3q1k2/pp6/2p1B1Qp/2Pp4/3b4/7P/P4PP1/6K1 b - - 1 32',
+    })
+    const pool = [item('easy', 650), item('seen', 800), item('fresh', 820), item('hard', 1100),
+      item('invalid', 815, ['d8e7', 'g6g7'])]
+    const options = { mode: 'mate1', mateTraining: { rating: 800 }, attempts: [event('seen', 'attack', 800, 'solved')], random: () => 0 }
+    expect(chooseTrainingPuzzle(pool, options)?.id).toBe('fresh')
+    expect(chooseTrainingPuzzle(pool, { ...options, recent: ['fresh'] })?.id).toBe('seen')
+    expect(chooseTrainingPuzzle(pool, { ...options, recent: ['fresh', 'seen'] })?.id).toBe('easy')
+  })
+
   test('guidance follows training skill after calibration and returns if skill falls', () => {
     expect(needsPuzzleGuidance({ count: 0 }, 400)).toBe(true)
     expect(needsPuzzleGuidance({ count: 0 }, 1600)).toBe(false)
@@ -73,8 +103,18 @@ describe('adaptive puzzle training', () => {
   })
 
   test('advanced players can be placed above the former 1800 ceiling', () => {
-    expect(trainingTarget({ count: 0 }, 2200, 'chesscom')).toBe(2600)
+    expect(trainingTarget(null, 2200, 'chesscom')).toBe(2400)
     const improved = glickoPuzzleResult({ rating: 2200, rd: 200, volatility: 0.06, count: 15 }, 2500, true)
     expect(improved.rating).toBeGreaterThan(2200)
+  })
+
+  test('an established expert can reach 3000 and draw exercises close to it', () => {
+    const high = { rating: 2980, rd: 125, volatility: 0.06, count: 15 }
+    const improved = glickoPuzzleResult(high, 2995, true)
+    expect(improved.rating).toBe(3000)
+    expect(glickoPuzzleResult(improved, 2980, false).rating).toBeLessThan(3000)
+    const options = { mode: 'defense', training: { defense: improved }, random: () => 0 }
+    const pool = [puzzle('beginner', 'defense', 600), puzzle('expert', 'defense', 2999)]
+    expect(chooseTrainingPuzzle(pool, options).id).toBe('expert')
   })
 })

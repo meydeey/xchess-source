@@ -416,8 +416,7 @@ export function mountLineDrill(host, { sideEn, onFinish, onMoveResult = () => {}
     }
   }
   function playMoveSound(mv) {
-    const kind = st.chess.inCheck() ? 'check' : mv.captured ? 'capture' : 'move'
-    sound.play(kind, { sounds: getSounds() })
+    sound.playMove(mv, { playerColor: st.side[0], sounds: getSounds() })
   }
   // doAdvance()/scheduleAdvance() : la pause "carte adversaire" de Découvrir (voir onSpace plus haut).
   function doAdvance() {
@@ -529,7 +528,7 @@ export function mountLineDrill(host, { sideEn, onFinish, onMoveResult = () => {}
       beginPhase(t('train.recallSameLine'))
       return
     }
-    if (st.errors === 0) sound.play('perfect', { sounds: getSounds() })
+    if (st.errors === 0 && !st.chess.isCheckmate()) sound.play('perfect', { sounds: getSounds() })
     const own = st.line.moves.filter((_, ply) => isMyPly(ply, st.side)).length
     onFinish(st.errors, { weak: st.learn ? st.weak : undefined, aided: st.aided, checkmate: st.chess.isCheckmate(), own, ms: Date.now() - st.startedAt })
   }
