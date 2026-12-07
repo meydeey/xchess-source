@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js'
 
 export const PUZZLE_MODES = ['mixed', 'attack', 'tactics', 'defense', 'technique', 'mate1']
+export const PUZZLE_THEMES = ['fork', 'pin', 'hangingPiece', 'defensiveMove', 'mateIn1', 'mateIn2', 'promotion', 'endgame', 'skewer', 'discoveredAttack']
 export const MATE_LEVEL_MINIMUMS = [400, 700, 1000, 1300, 1600, 1900]
 
 export function mateLevelOf(rating) {

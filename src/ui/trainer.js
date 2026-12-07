@@ -30,8 +30,7 @@ import { selection, openings, canonicalOpeningId } from '../data.js'
 import * as dataModule from '../data.js'
 import { platform } from '../platform/index.js'
 import { mountPlay } from './play.js'
-import { mountHud } from './game.js'
-import { coachMarkup, createCoach } from './coach.js'
+import { trackLineScore } from './game.js'
 import { heartButton, bindHearts } from './kit.js'
 import '../visual-play.css'
 import * as sound from './sound.js'
@@ -152,7 +151,7 @@ export function verdictText(ending, t = french) {
 // seul le TOUT DERNIER passage appelle onFinish (spec 15.1 : "seul ce passage compte pour les
 // révisions espacées"). Sans `learn` (2e argument omis), le drill se comporte EXACTEMENT comme avant
 // ce chantier : aucune fiche, aucune restriction de phase, errors toujours compté.
-export function mountLineDrill(host, { sideEn, onFinish, onMoveResult = () => {}, coach = null, getSounds = () => true, getRuns, t = french, locale = 'fr', guided = true }) {
+export function mountLineDrill(host, { sideEn, onFinish, onMoveResult = () => {}, getSounds = () => true, getRuns, t = french, locale = 'fr', guided = true }) {
   const number = new Intl.NumberFormat(locale)
   host.innerHTML = `
     <section class="board-col">
@@ -166,20 +165,23 @@ export function mountLineDrill(host, { sideEn, onFinish, onMoveResult = () => {}
       </div>
     </section>
     <div class="drill-info">
-      ${coachMarkup(`<p class="feedback" data-tone="neutral">${t('train.loading')}</p>
-      <div class="explain-card" hidden>
-        <p class="explain-idea"></p>
-        <ul class="explain-details" hidden></ul>
-        <p class="explain-eval mono" hidden></p>
-        <p class="explain-human" hidden></p>
+      <div class="opening-guidance">
+        <div class="opening-notes">
+          <p class="feedback" data-tone="neutral" role="status">${t('train.loading')}</p>
+          <div class="explain-card" hidden>
+            <p class="explain-idea"></p>
+            <ul class="explain-details" hidden></ul>
+            <p class="explain-eval mono" hidden></p>
+            <p class="explain-human" hidden></p>
+          </div>
+        </div>
         <button type="button" class="explain-continue" hidden>${t('continue')} <kbd>${t('train.space')}</kbd></button>
-      </div>`)}
-      <div class="play-options"><div class="hud-slot"></div></div>
+      </div>
+      <div class="play-options"></div>
       <div class="line-head"><h2 class="mono"></h2></div>
       <ol class="sheet"></ol>
     </div>
   `
-  coach?.attach(host)
   const boardHost = host.querySelector('.board')
   const frame = host.querySelector('.board-frame')
   const evalEl = host.querySelector('.eval')
@@ -430,7 +432,6 @@ export function mountLineDrill(host, { sideEn, onFinish, onMoveResult = () => {}
     }
     st.busy = false
     setFeedback('neutral', t('train.yourTurn'))
-    coach?.focus()
     render()
     maybeShowMyCard()
   }
@@ -459,7 +460,6 @@ export function mountLineDrill(host, { sideEn, onFinish, onMoveResult = () => {}
     hideCard()
     updatePhaseBadge()
     setFeedback('neutral', message ?? defaultStartMessage())
-    coach?.focus()
     cg.stop()
     render({ animate: false })
     if (mine) maybeShowMyCard()
@@ -528,7 +528,6 @@ export function mountLineDrill(host, { sideEn, onFinish, onMoveResult = () => {}
       beginPhase(t('train.recallSameLine'))
       return
     }
-    if (st.errors === 0 && !st.chess.isCheckmate()) sound.play('perfect', { sounds: getSounds() })
     const own = st.line.moves.filter((_, ply) => isMyPly(ply, st.side)).length
     onFinish(st.errors, { weak: st.learn ? st.weak : undefined, aided: st.aided, checkmate: st.chess.isCheckmate(), own, ms: Date.now() - st.startedAt })
   }
@@ -540,11 +539,8 @@ export function mountLineDrill(host, { sideEn, onFinish, onMoveResult = () => {}
     try { mv = chess.move({ from: orig, to: dest, promotion: 'q' }) } catch { return render() }
     const expected = line.moves[st.ply]
     const ply = st.ply
-    // A move is given when its arrow (Discover) or its card (weak move in Review) is already shown.
-    const given = st.phase === 'discover' || (st.phase === 'review' && st.weak.includes(ply))
     if (mv.san === expected) {
       playMoveSound(mv)
-      coach?.good({ guided: given, counted: st.tries === 0 && st.hint === 0 && !st.errorPlies.has(ply), last: line.moves.slice(ply + 1).every((_, i) => !isMyPly(ply + 1 + i, st.side)) })
       if (countsErrors(st.phase) && !st.errorPlies.has(ply) && st.hint === 0) onMoveResult(true, { ply })
       st.ply++
       st.tries = 0
@@ -577,7 +573,6 @@ export function mountLineDrill(host, { sideEn, onFinish, onMoveResult = () => {}
       st.errorPlies.add(ply)
     }
     st.tries++
-    coach?.bad({ guided: given, tries: st.tries })
     flash('bad')
     later(() => {
       if (st.ply !== ply) return
@@ -595,7 +590,6 @@ export function mountLineDrill(host, { sideEn, onFinish, onMoveResult = () => {}
   function setLine(line, { message, learn = null } = {}) {
     const phases = learn ? [...learn.phases] : [null]
     clearTimers()
-    coach?.discard()
     Object.assign(st, {
       line, chess: new Chess(), ply: 0, errors: 0, tries: 0, hint: 0, busy: false,
       learn, phases, phase: phases[0], errorPlies: new Set(), weak: learn ? [...(learn.weak || [])] : [],
@@ -609,7 +603,6 @@ export function mountLineDrill(host, { sideEn, onFinish, onMoveResult = () => {}
     if (!line || !isMyPly(ply, st.side) || ply >= line.moves.length || st.busy) return
     const exp = expectedMove()
     st.hint++
-    coach?.hint()
     if (st.hint === 1 && countsErrors(st.phase)) {
       if (!st.errorPlies.has(ply)) onMoveResult(false, { ply })
       st.errors++
@@ -639,7 +632,7 @@ export function mountLineDrill(host, { sideEn, onFinish, onMoveResult = () => {}
 // onPlay(fen) : "Continuer contre Stockfish" depuis la position explorée (n'importe quel nœud de
 // l'arbre, section 6). Le bouton est câblé même sans moteur ; sa visibilité, décidée par l'appelant
 // (trainer.js, via setPlayVisible), suit platform.engine à chaque ouverture de l'onglet Explorer.
-function mountExplorer(host, { tree, sideEn, onDrill, onPlay, t = french }) {
+function mountExplorer(host, { tree, sideEn, onDrill, onPlay, getSounds, t = french }) {
   host.innerHTML = `
     <section class="board-col">
       <div class="board-frame"><div class="cg-wrap board"></div></div>
@@ -725,7 +718,7 @@ function mountExplorer(host, { tree, sideEn, onDrill, onPlay, t = french }) {
       b.className = 'choice'
       const count = countUnder([...path, n.m])
       b.innerHTML = `<span class="mono">${moveLabel(path.length, n.m)}</span><small>${t('train.lineCount', { count })}</small>`
-      b.addEventListener('click', () => { path.push(n.m); render() })
+      b.addEventListener('click', () => advance(n.m, new Chess(chess.fen()).move(n.m)))
       choicesEl.append(b)
     }
     const who = t(chess.turn() === 'w' ? 'train.whiteToMove' : 'train.blackToMove')
@@ -764,12 +757,18 @@ function mountExplorer(host, { tree, sideEn, onDrill, onPlay, t = french }) {
     }
     return dests
   }
+  function advance(san, move) {
+    sound.unlock()
+    sound.playMove(move, { playerColor: sideEn[0], sounds: getSounds() })
+    path.push(san)
+    render()
+  }
   function onMove(orig, dest) {
     const chess = new Chess()
     path.forEach((s) => chess.move(s))
     let mv
     try { mv = chess.move({ from: orig, to: dest, promotion: 'q' }) } catch { return render() }
-    if (nodesAt(path).some((n) => n.m === mv.san)) path.push(mv.san)
+    if (nodesAt(path).some((n) => n.m === mv.san)) advance(mv.san, mv)
     else {
       infoEl.dataset.tone = 'bad'
       infoEl.textContent = t('train.outsideTree', { move: mv.san })
@@ -777,7 +776,6 @@ function mountExplorer(host, { tree, sideEn, onDrill, onPlay, t = french }) {
       badMoveTimer = setTimeout(render, 900)
       return
     }
-    render()
   }
 
   // Un board dédié à l'explorateur : la conversion "board de drill" ne s'applique pas ici (pas de
@@ -809,7 +807,10 @@ function mountExplorer(host, { tree, sideEn, onDrill, onPlay, t = french }) {
 
   return {
     back() { path.pop(); render() },
-    forward() { const n = nodesAt(path)[0]; if (n) { path.push(n.m); render() } },
+    forward() {
+      const node = nodesAt(path)[0]
+      if (node) advance(node.m, new Chess(fenAt(path)).move(node.m))
+    },
     setPlayVisible(v) { playBtn.hidden = !v },
     destroy() { clearTimeout(badMoveTimer); ro.disconnect(); cg.destroy() },
     redraw: () => cg.redrawAll(),
@@ -826,7 +827,7 @@ function linesUnder(lines, path) {
 const AUTO_NEXT_DELAY_MS = 3000
 
 export async function mount(host, ctx) {
-  const { params, state, saveProgress, saveSettings, setActions, game, music, t } = ctx
+  const { params, state, saveProgress, saveSettings, setActions, game, t } = ctx
   host.classList.add('board-screen', 'training-screen', 'play-screen')
   const opening = resolveOpening(params.id, { selection, openings })
   if (!opening) {
@@ -927,13 +928,11 @@ export async function mount(host, ctx) {
     return { destroy() {} }
   }
 
-  // Left during the loading: nothing may start, not even a voice.
+  // The route may have been replaced while assets were loading.
   if (!host.isConnected) {
     unbindHearts()
     return { destroy() {} }
   }
-  const coach = createCoach({ getSettings: () => state.settings, t, music })
-  coach.setOpening(opening)
   let scope = null
   let explorer = null
   let currentTab = 'train'
@@ -1017,7 +1016,6 @@ export async function mount(host, ctx) {
     const d = mountLineDrill(drillHost, {
       sideEn,
       t,
-      coach,
       locale: state.settings.locale,
       guided: eloToBand(state.settings.elo, state.settings.eloSource) === 'debutant',
       getSounds: () => state.settings.sounds,
@@ -1040,14 +1038,12 @@ export async function mount(host, ctx) {
           renderSide()
           if (currentTab === 'lines') renderLines()
           if (lineRun !== finishedRun) return
-          if (saved) coach.finished({ saved, clean: errors === 0 && !aided })
-          else {
+          if (!saved) {
             d.setFeedback('warn', t('coach.finishError'))
             return
           }
           const st = statusOf(progressOf(), line.id)
           const ending = lineEnding({ evals: line.evals, moves: line.moves, side: sideEn, checkmate })
-          if (res) hud?.lineEnd(res)
           const gain = res ? t('session.xp', { xp: res.xp }) : ''
           d.setFeedback(errors ? 'warn' : 'good', errors
             ? t('train.finishedErrors', { errors, verdict: verdictText(ending, t), gain })
@@ -1066,7 +1062,7 @@ export async function mount(host, ctx) {
     })
     placeControls()
     drillHost.querySelector('.drill-info').append(sideEl)
-    if (game) hud = mountHud(drillHost, game, { getOpeningId: () => openingId, getLineId: () => d.currentLine?.id, getSounds: () => state.settings.sounds, getLocale: () => state.settings.locale })
+    if (game) hud = trackLineScore(game, { getOpeningId: () => openingId, getLineId: () => d.currentLine?.id })
     // startLine garde une trace de la ligne en cours pour que onFinish sache laquelle enregistrer.
     const rawSetLine = d.setLine
     d.setLine = (line, opts) => {
@@ -1141,7 +1137,6 @@ export async function mount(host, ctx) {
       elo: state.settings.elo,
       t,
       getSounds: () => state.settings.sounds,
-      coach,
       onOver: () => { resignBtn.disabled = true },
     })
     placeControls()
@@ -1234,6 +1229,7 @@ export async function mount(host, ctx) {
         // calculée) et dessinerait ses flèches d'indice à des coordonnées NaN (erreurs console).
         void explorePane.offsetHeight
         explorer = mountExplorer(explorePane, {
+          getSounds: () => state.settings.sounds,
           tree,
           sideEn,
           t,
@@ -1286,14 +1282,12 @@ export async function mount(host, ctx) {
 
   renderCounts()
   next()
-  coach.start()
   if (params.tab && params.tab !== 'train') switchTab(params.tab)
 
   return {
     destroy() {
       destroyed = true
       cancelAutoNext()
-      coach.destroy()
       unbindHearts()
       document.removeEventListener('visibilitychange', onVisibilityChange)
       // Partie en cours (mode partie, section 6) : drill est déjà détruit (enterPlay), donc ne pas

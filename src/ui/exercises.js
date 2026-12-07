@@ -3,24 +3,24 @@ import { Chess } from 'chess.js'
 import 'chessground/assets/chessground.base.css'
 import 'chessground/assets/chessground.cburnett.css'
 import '../visual-exercises.css'
-import { PUZZLE_MODES, playUci, puzzleIdentity } from '../core/puzzles.js'
-import { chooseTrainingPuzzle, deriveMateTraining, derivePuzzleTraining, needsPuzzleGuidance, trainingTarget } from '../core/puzzle-training.js'
+import { PUZZLE_MODES, PUZZLE_THEMES as THEMES, playUci, puzzleIdentity } from '../core/puzzles.js'
+import { chooseTrainingPuzzle, deriveMateTraining, derivePuzzleTraining, deriveThemeTraining, needsPuzzleGuidance, trainingTarget } from '../core/puzzle-training.js'
+import { createRevengeTraining, restoreRevengeCheckpoint } from '../core/revenge-training.js'
 import { CHALLENGE_STAGES } from '../core/challenges.js'
 import * as sound from './sound.js'
 import { showPromotion } from './promotion.js'
 import { scene } from './kit.js'
 
-const THEMES = ['fork', 'pin', 'hangingPiece', 'defensiveMove', 'mateIn1', 'mateIn2', 'promotion', 'endgame', 'skewer', 'discoveredAttack']
 const EXTRA_MODES = ['mate1-series', 'mate1-timed']
 const SKILL_MODES = ['mixed', 'attack', 'tactics', 'defense', 'technique']
 const ART = {
   mixed: 'mixed', attack: 'attack', tactics: 'tactics', defense: 'defense', technique: 'technique', themes: 'motifs',
-  mate1: 'mate1', 'mate1-series': 'series', 'mate1-timed': 'timed', rush: 'rush', arena: 'arena',
+  mate1: 'mate1', 'mate1-series': 'series', 'mate1-timed': 'timed', rush: 'rush', arena: 'arena', revenge: 'defense',
 }
 // 1 colour per choice, kept on its game screen.
 const HUE = {
   mixed: 'amber', attack: 'coral', tactics: 'violet', defense: 'blue', technique: 'green', themes: 'amber',
-  mate1: 'violet', 'mate1-series': 'coral', 'mate1-timed': 'blue', rush: 'green', arena: 'violet',
+  mate1: 'violet', 'mate1-series': 'coral', 'mate1-timed': 'blue', rush: 'green', arena: 'violet', revenge: 'blue',
 }
 
 function mountHub(host, { t, game, state, setActions }) {
@@ -35,6 +35,10 @@ function mountHub(host, { t, game, state, setActions }) {
   host.innerHTML = `
     <div class="exercise-choices x-stack">
       <h1 class="x-visually-hidden">${t('exercises.title')}</h1>
+      <a class="exercise-revenge" data-hue="blue" href="#/exercises/revenge">
+        <span><strong>${t('mode.revenge')}</strong><small>${t('mode.revenge.summary')}</small></span>
+        <span aria-hidden="true">›</span>
+      </a>
       <section class="exercise-warm" data-hue="violet" aria-labelledby="exercise-warmup">
         ${scene(ART.mate1, 'exercise-warm-art')}
         <h2 id="exercise-warmup">${t('mode.mate1')}</h2>
@@ -77,7 +81,7 @@ function mountThemes(host, { t, setActions }) {
 }
 
 function primaryTheme(puzzle) {
-  return [...THEMES, 'mateIn1', 'mateIn2', 'promotion', 'endgame', 'skewer', 'discoveredAttack'].find((theme) => puzzle.themes.includes(theme)) || null
+  return THEMES.find((theme) => puzzle.themes.includes(theme)) || null
 }
 
 function solutionLine(puzzle) {
@@ -87,17 +91,19 @@ function solutionLine(puzzle) {
 }
 
 const packPromises = new Map()
-async function loadPack(includeMate1 = false) {
-  const key = includeMate1 ? 'mate1' : 'general'
+async function loadPack(key = 'general') {
+  const includeMate1 = key === 'mate1'
   if (!packPromises.has(key)) packPromises.set(key, (async () => {
     const indexResponse = await fetch(new URL('packs/index.json', document.baseURI))
     if (!indexResponse.ok) throw new Error('exercises.indexUnavailable')
     const index = await indexResponse.json()
-    const manifests = index.packs?.filter((pack) => includeMate1 ? (pack.minRating ?? 0) < 2800 : !pack.mode)
+    const manifests = index.packs?.filter((pack) => key === 'full' || (includeMate1
+      ? pack.mode !== 'general' && (pack.minRating ?? 0) < 2800
+      : pack.mode !== 'mate1'))
     if (!Array.isArray(manifests) || !manifests.length) throw new Error('exercises.indexInvalid')
     const puzzles = new Map()
     for (const manifest of manifests) {
-      if (!/^puzzles(?:-advanced|-expert|-mate1|-motifs)?-[\d-]+\.json$/.test(manifest?.file)) throw new Error('exercises.indexInvalid')
+      if (!/^puzzles(?:-advanced|-coverage|-expert|-mate1|-motifs)?-[\d-]+\.json$/.test(manifest?.file)) throw new Error('exercises.indexInvalid')
       const response = await fetch(new URL(`packs/${manifest.file}`, document.baseURI))
       if (!response.ok) throw new Error('exercises.packUnavailable')
       const bytes = await response.arrayBuffer()
@@ -132,22 +138,24 @@ export async function mount(host, ctx) {
   const mode = ctx.params?.mode
   const theme = ctx.params?.theme
   const challengeStage = mode === 'mixed' ? CHALLENGE_STAGES.find((stage) => stage.id === theme) : null
+  const isRevenge = mode === 'revenge'
   const { t } = ctx
   if (!mode) return mountHub(host, ctx)
   if (mode === 'themes' && !theme) return mountThemes(host, ctx)
-  if (!PUZZLE_MODES.includes(mode) && !EXTRA_MODES.includes(mode) && !(mode === 'theme' && THEMES.includes(theme))) {
+  if (!isRevenge && !PUZZLE_MODES.includes(mode) && !EXTRA_MODES.includes(mode) && !(mode === 'theme' && THEMES.includes(theme))) {
     host.innerHTML = `<p class="empty">${t('exercises.unknown')} <a href="#/exercises">${t('exercises.back')}</a></p>`
     ctx.setActions({})
     return { destroy() {} }
   }
   host.innerHTML = `<p class="empty">${t('exercises.loading')}</p>`
-  const attempts = await ctx.getPuzzleAttempts()
+  const [attempts, checkpoint] = await Promise.all([ctx.getPuzzleAttempts(), isRevenge ? ctx.getRevengeCheckpoint() : null])
   const selectionMode = mode.startsWith('mate1') || theme === 'mateIn1' ? 'mate1' : mode === 'theme' ? 'mixed' : mode
   const isMate = selectionMode === 'mate1'
+  const isTheme = mode === 'theme' && !isMate
   const isRun = EXTRA_MODES.includes(mode)
   const ratingSettings = { elo: ctx.state.settings.elo, source: ctx.state.settings.eloSource }
   let puzzlesPack
-  try { puzzlesPack = await loadPack(isMate) } catch (error) {
+  try { puzzlesPack = await loadPack(isRevenge ? 'full' : isMate ? 'mate1' : 'general') } catch (error) {
     host.innerHTML = `
       <h1>${t('exercises.title')}</h1>
       <p class="empty" role="status"></p>
@@ -161,12 +169,21 @@ export async function mount(host, ctx) {
     ctx.setActions({})
     return { destroy() {} }
   }
+  if (!host.isConnected) return { destroy() {} }
   const { state, game, savePuzzleAttempt, setActions } = ctx
+  const revenge = isRevenge ? createRevengeTraining(puzzlesPack.puzzles, attempts, ratingSettings) : null
+  const resume = isRevenge ? restoreRevengeCheckpoint(puzzlesPack.puzzles, attempts, checkpoint) : null
+  const revengeAttempts = isRevenge ? attempts.filter((attempt) => attempt.mode === 'revenge') : []
   const mateMaxRating = isMate ? Math.max(...puzzlesPack.puzzles.map((puzzle) => puzzle.rating)) : undefined
   const mateSettings = { ...ratingSettings, maxRating: mateMaxRating }
+  const themeSettings = isTheme ? {
+    ...ratingSettings, theme,
+    maxRating: puzzlesPack.puzzles.reduce((max, puzzle) => puzzle.themes.includes(theme) ? Math.max(max, puzzle.rating) : max, 400),
+  } : null
   let runAttempts = []
-  let training = isMate ? null : derivePuzzleTraining(attempts, ratingSettings)
+  let training = isMate || isTheme || isRevenge ? null : derivePuzzleTraining(attempts, ratingSettings)
   let mateTraining = isMate ? deriveMateTraining(isRun ? runAttempts : attempts, mateSettings) : null
+  let themeTraining = isTheme ? deriveThemeTraining(attempts, themeSettings) : null
   const modeKey = mode === 'theme' ? (selectionMode === 'mate1' ? 'mate1' : 'themes') : mode
   const challengePool = challengeStage ? puzzlesPack.puzzles.filter((puzzle) => puzzle.rating >= challengeStage.min && puzzle.rating <= challengeStage.max) : puzzlesPack.puzzles
   let guided = false
@@ -211,9 +228,12 @@ export async function mount(host, ctx) {
   const autoNextEl = host.querySelector('.exercise-auto-next input')
   const promotionEl = host.querySelector('.promotion-choices')
   const st = {
-    puzzle: null, chess: null, orientation: 'white', index: 1, recent: [], turn: 0, played: 0, solved: 0,
-    xp: 0, cleanStreak: 0, seriesMistakes: 0, runStartedAt: 0, runEnded: false, errors: 0, hints: 0,
+    puzzle: null, chess: null, orientation: 'white', index: 1, recent: [], turn: revengeAttempts.length, played: revengeAttempts.length,
+    solved: revengeAttempts.filter((attempt) => attempt.result === 'solved').length,
+    xp: revengeAttempts.reduce((xp, attempt) => xp + (attempt.result === 'solved' ? (attempt.errors || attempt.aided ? 3 : 10) : 0), 0),
+    cleanStreak: 0, seriesMistakes: 0, runStartedAt: 0, runEnded: false, errors: 0, hints: 0,
     startedAt: 0, complete: false, busy: false, timer: null, clock: null, pendingPromotion: null, saving: false, destroyed: false,
+    skill: null, attemptId: null, elapsedMs: 0,
   }
   const cg = Chessground(boardEl, {
     coordinates: true,
@@ -234,11 +254,15 @@ export async function mount(host, ctx) {
     feedbackEl.textContent = text
   }
   function currentMotif() {
-    if (isMate) return 'mateIn1'
+    if (puzzleIsMate()) return 'mateIn1'
+    if (isRevenge && THEMES.includes(st.skill)) return st.skill
     return mode === 'theme' ? theme : primaryTheme(st.puzzle)
   }
+  function puzzleIsMate() {
+    return isMate || (isRevenge && st.puzzle.moves.length === 2 && st.puzzle.themes.includes('mateIn1'))
+  }
   function updateRating() {
-    const estimate = mateTraining ?? training[st.puzzle.cat]
+    const estimate = isRevenge ? { rating: revenge.target(st.puzzle, st.skill) } : mateTraining ?? themeTraining ?? training[st.puzzle.cat]
     guided = needsPuzzleGuidance(estimate)
     ratingEl.textContent = `${t('exercises.difficulty', { rating: st.puzzle.rating })} · ${t('exercises.trainingRating', { rating: trainingTarget(estimate) })}`
   }
@@ -249,16 +273,20 @@ export async function mount(host, ctx) {
     sound.playMove(move, { playerColor: st.orientation[0], sounds: state.settings.sounds })
   }
   function boardState(lastMove) {
+    const blocked = st.complete || st.busy || st.pendingPromotion
     cg.set({
       fen: st.chess.fen(), turnColor: st.chess.turn() === 'w' ? 'white' : 'black',
       check: st.chess.inCheck(), lastMove,
-      movable: { color: st.complete || st.busy ? undefined : st.chess.turn() === 'w' ? 'white' : 'black', dests: st.complete || st.busy ? new Map() : destsOf(st.chess) },
+      animation: { enabled: !st.pendingPromotion },
+      movable: { color: blocked ? undefined : st.chess.turn() === 'w' ? 'white' : 'black', dests: blocked ? new Map() : destsOf(st.chess) },
     })
   }
   function endRun(key) {
     if (st.runEnded) return
     st.runEnded = true
     st.complete = true
+    st.pendingPromotion = null
+    promotionEl.hidden = true
     clearTimeout(st.timer)
     clearInterval(st.clock)
     boardState()
@@ -280,8 +308,16 @@ export async function mount(host, ctx) {
     timerEl.textContent = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`
     if (remaining === 0) endRun('exercises.timeEnd')
   }
-  function next() {
+  function remember(index = st.index) {
+    if (!isRevenge) return
+    ctx.saveRevengeCheckpoint({
+      puzzleId: st.puzzle.id, attemptId: st.attemptId, skill: st.skill, index,
+      errors: st.errors, hints: st.hints, startedAt: st.startedAt, elapsedMs: st.elapsedMs + Date.now() - st.startedAt,
+    })
+  }
+  function next(savedBoard = null) {
     if (st.saving || st.destroyed) return
+    if (isRevenge && st.puzzle && !st.complete) return
     if (!st.complete) st.cleanStreak = 0
     clearTimeout(st.timer)
     if (st.runEnded) {
@@ -304,23 +340,30 @@ export async function mount(host, ctx) {
       tick()
     }
     nextEl.textContent = t('exercises.next')
-    st.puzzle = chooseTrainingPuzzle(challengePool, {
+    const revengePick = isRevenge ? savedBoard ?? revenge.choose({
+      turn: st.turn, previous: st.puzzle?.id ?? revengeAttempts.at(-1)?.ref,
+    }) : null
+    st.puzzle = isRevenge ? revengePick?.puzzle : chooseTrainingPuzzle(challengePool, {
       mode: selectionMode, theme: mode === 'theme' ? theme : null, attempts, recent: st.recent, turn: st.turn,
-      training, mateTraining, ...ratingSettings,
+      training, mateTraining, themeTraining, ...ratingSettings,
     })
     if (!st.puzzle) {
       clearInterval(st.clock)
       feedback('bad', t('exercises.none'))
       return
     }
-    st.recent.push(st.puzzle.id)
+    if (!isRevenge) st.recent.push(st.puzzle.id)
     st.turn++
     st.chess = new Chess(st.puzzle.fen)
-    const last = playUci(st.chess, st.puzzle.moves[0])
-    st.index = 1
-    st.errors = 0
-    st.hints = 0
+    st.index = savedBoard?.index ?? 1
+    let last
+    for (const uci of st.puzzle.moves.slice(0, st.index)) last = playUci(st.chess, uci)
+    st.errors = savedBoard?.errors ?? 0
+    st.hints = savedBoard?.hints ?? 0
     st.startedAt = Date.now()
+    st.elapsedMs = Number.isFinite(savedBoard?.elapsedMs) ? Math.max(0, savedBoard.elapsedMs) : 0
+    st.skill = revengePick?.skill ?? null
+    if (isRevenge) st.attemptId = savedBoard?.attemptId ?? crypto.randomUUID()
     st.complete = false
     st.busy = false
     st.pendingPromotion = null
@@ -333,8 +376,9 @@ export async function mount(host, ctx) {
     boardState([last.from, last.to])
     cg.setAutoShapes([])
     updateRating()
-    promptEl.textContent = t(isMate ? 'exercises.mateQuestion' : guided ? 'exercises.guidedQuestion' : 'exercises.moveQuestion')
+    promptEl.textContent = t(isRevenge ? 'exercises.moveQuestion' : isMate ? 'exercises.mateQuestion' : guided ? 'exercises.guidedQuestion' : 'exercises.moveQuestion')
     feedback('neutral', t('exercises.yourTurn'))
+    remember()
   }
   async function finish(solved, message, move) {
     if (st.complete) return
@@ -350,15 +394,16 @@ export async function mount(host, ctx) {
     promotionEl.hidden = true
     feedback(solved ? 'good' : 'bad', message)
     const motif = currentMotif()
-    const solution = solved && isMate ? st.chess.history().at(-1) : solutionLine(st.puzzle)
+    const solution = solved && puzzleIsMate() ? st.chess.history().at(-1) : solutionLine(st.puzzle)
     explanationEl.textContent = t('exercises.explanation', { motif: motif ? t(`theme.${motif}`) : t(`mode.${st.puzzle.cat}`), solution })
     explanationEl.hidden = false
     const result = solved ? 'solved' : 'failed'
     const attempt = {
-      id: finishedPuzzle.id, mode, result, errors: st.errors, ms: Date.now() - st.startedAt,
+      id: finishedPuzzle.id, mode, result, errors: st.errors, ms: st.elapsedMs + Date.now() - st.startedAt,
       rating: finishedPuzzle.rating, cat: finishedPuzzle.cat, aided: st.hints > 0, theme: motif,
       packVersion: finishedPuzzle.id.split('@')[1] || puzzlesPack.version,
     }
+    if (isRevenge) attempt.revengeAttempt = st.attemptId
     if (solved) playMoveSound(move)
     else sound.play('error', { sounds: state.settings.sounds })
     if (mode === 'mate1-series') {
@@ -376,7 +421,9 @@ export async function mount(host, ctx) {
         const entry = { ...attempt, ref: attempt.id, at: Date.now() }
         attempts.push(entry)
         if (isRun) runAttempts.push(entry)
-        if (isMate) mateTraining = deriveMateTraining(isRun ? runAttempts : attempts, mateSettings)
+        if (isRevenge) revenge.record(entry)
+        else if (isMate) mateTraining = deriveMateTraining(isRun ? runAttempts : attempts, mateSettings)
+        else if (isTheme) themeTraining = deriveThemeTraining(attempts, themeSettings)
         else training = derivePuzzleTraining(attempts, ratingSettings)
       }
     } catch {
@@ -409,7 +456,8 @@ export async function mount(host, ctx) {
       finish(false, t('exercises.reveal'))
     } else {
       const motif = currentMotif()
-      feedback('bad', guided && st.errors === 1 && motif ? t('exercises.guidedRetry', { hint: t(`themeHint.${motif}`) }) : t(st.errors === 1 ? 'exercises.tryAgain' : 'exercises.oneMore'))
+      feedback('bad', !isRevenge && guided && st.errors === 1 && motif ? t('exercises.guidedRetry', { hint: t(`themeHint.${motif}`) }) : t(st.errors === 1 ? 'exercises.tryAgain' : 'exercises.oneMore'))
+      remember()
     }
   }
   function handleMove(orig, dest, promotion) {
@@ -419,7 +467,7 @@ export async function mount(host, ctx) {
     const uci = move.from + move.to + (move.promotion || '')
     const expected = st.puzzle.moves[st.index]
     const lastMove = [move.from, move.to]
-    if (isMate) {
+    if (puzzleIsMate()) {
       if (st.chess.isCheckmate()) finish(true, t(st.errors || st.hints ? 'exercises.mateHelp' : 'exercises.mate', { move: move.san }), move)
       else mistake()
       return
@@ -431,6 +479,7 @@ export async function mount(host, ctx) {
       return
     }
     st.busy = true
+    remember(st.index + 1)
     boardState(lastMove)
     playMoveSound(move)
     feedback('good', t('exercises.reply', { move: move.san }))
@@ -445,11 +494,12 @@ export async function mount(host, ctx) {
     }, 180)
   }
   function onBoardMove(orig, dest) {
-    if (st.complete || st.busy) return
+    if (st.complete || st.busy || st.pendingPromotion) return
     sound.unlock()
     const piece = st.chess.get(orig)
     if (piece?.type === 'p' && (dest[1] === '1' || dest[1] === '8')) {
       st.pendingPromotion = { orig, dest }
+      boardState()
       showPromotion(promotionEl, { dest, color: piece.color, orientation: st.orientation, t })
       return
     }
@@ -473,6 +523,12 @@ export async function mount(host, ctx) {
   hintEl.addEventListener('click', () => {
     if (st.complete || st.busy) return
     st.hints++
+    remember()
+    if (isRevenge) {
+      cg.setAutoShapes([{ orig: st.puzzle.moves[st.index].slice(0, 2), brush: 'blue' }])
+      feedback('neutral', t('revenge.hint'))
+      return
+    }
     if (isMate) {
       const expected = st.puzzle.moves[1]
       const orig = expected.slice(0, 2)
@@ -483,11 +539,11 @@ export async function mount(host, ctx) {
     const motif = currentMotif()
     feedback('neutral', motif ? t('exercises.hintText', { hint: t(`themeHint.${motif}`) }) : t('exercises.generalHint'))
   })
-  nextEl.addEventListener('click', next)
+  nextEl.addEventListener('click', () => next())
   autoNextEl.addEventListener('change', () => ctx.saveSettings({ autoNextPuzzle: autoNextEl.checked }))
-  setActions({ next })
+  setActions({ next: () => next() })
   updateScore()
-  next()
+  next(resume)
   return { destroy() { st.destroyed = true; clearTimeout(st.timer); clearInterval(st.clock); ro.disconnect(); cg.destroy() } }
 }
 

@@ -114,7 +114,7 @@
     gap: 8px;
   }
 
-  #view .coach-opening .home-lesson-grid .coach-copy { flex-basis: 196px; max-height: 196px; padding: 12px; }
+  #view .coach-opening .home-lesson-grid .coach-copy { flex-basis: 134px; max-height: 134px; padding: 12px; }
   #view .coach-opening .coach-finished { order: -1; }
 
   #view :is(.exercise-stage .exercise-info, .arena-stage .arena-info) {
@@ -175,7 +175,7 @@
 @media (max-width: 640px) {
   #view:has(.coach-opening .board-frame) { padding-top: 12px; }
 
-  #view > .coach-opening { --board-limit: clamp(160px, calc(var(--play-height) - 295px), 395px); }
+  #view > .coach-opening { --board-limit: clamp(160px, calc(var(--play-height) - 235px), 450px); }
   #view > :is(.exercise-screen, .arena-screen) { --board-limit: clamp(160px, calc(var(--play-height) - 238px), 480px); }
 
   #view .coach-opening .home-lesson-heading { margin-bottom: 8px; }

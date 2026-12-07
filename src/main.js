@@ -30,7 +30,6 @@ import * as settings from './ui/settings.js'
 import * as selftest from './ui/selftest.js'
 import { createMusic, MUSIC_TRACKS } from './ui/music.js'
 import { openMusicAudio, unlock as unlockSound } from './ui/sound.js'
-import { installVoicePack } from './ui/coach-voice.js'
 import { boardThemesFor, equippedBoardTheme } from './core/board-themes.js'
 import { createGame, renderChip } from './ui/game.js'
 import { deviceLocale, resolveLocale, t } from './i18n.js'
@@ -48,6 +47,7 @@ let journalEvents = []
 let journalDevice = null
 let journalEnabled = false
 let fallbackPuzzleAttempts = []
+let revengeCheckpoint
 const actionBus = createActionBus()
 let screen = null
 let mountToken = 0
@@ -174,7 +174,6 @@ async function saveSettings(patch) {
   state.settings = { ...state.settings, ...patch }
   updateEffectsButton()
   applyBoardTheme()
-  if (patch.sounds || patch.coachVoices || patch.locale) installVoicePack(state.settings)
   if (game) renderChip(chipEl, game.derive(), state.settings.locale)
   return true
 }
@@ -226,8 +225,9 @@ async function restoreBackup(file) {
   await platform.journal.appendMany(merged.filter((event) => !known.has(event.id)))
   location.reload()
 }
-async function savePuzzleAttempt({ id, mode, result, errors, ms, rating, cat, aided = false, theme = null, packVersion = null }, activity, allActivity) {
+async function savePuzzleAttempt({ id, mode, result, errors, ms, rating, cat, aided = false, theme = null, packVersion = null, revengeAttempt }, activity, allActivity) {
   const data = { ref: id, mode, result, errors, ms, rating, cat, aided, theme, packVersion }
+  if (revengeAttempt) data.revengeAttempt = revengeAttempt
   if (journalEnabled) {
     const events = [makeEvent('puzzle', data, journalDevice)]
     if (activity) events.push(makeActivityEvent(activity))
@@ -239,6 +239,17 @@ async function savePuzzleAttempt({ id, mode, result, errors, ms, rating, cat, ai
 async function getPuzzleAttempts() {
   if (journalEnabled) return journalEvents.filter((event) => event.kind === 'puzzle').map((event) => ({ ...event.data, at: event.at, day: event.day, id: event.id }))
   return [...fallbackPuzzleAttempts]
+}
+async function getRevengeCheckpoint() {
+  if (revengeCheckpoint === undefined) {
+    const stored = await platform.store.get('revengeCheckpoint').catch(() => null)
+    revengeCheckpoint ??= stored
+  }
+  return revengeCheckpoint
+}
+function saveRevengeCheckpoint(value) {
+  revengeCheckpoint = value
+  return persister.write('revengeCheckpoint', value)
 }
 function getGameEvents() { return journalEvents.filter((event) => event.kind === 'game' || event.kind === 'drill') }
 async function getChallengePath(attempts = null) {
@@ -304,6 +315,8 @@ function makeCtx(route) {
     restoreBackup,
     savePuzzleAttempt,
     getPuzzleAttempts,
+    saveRevengeCheckpoint,
+    getRevengeCheckpoint,
     availableBoardThemes,
     getGameEvents,
     getChallengePath,
@@ -464,7 +477,6 @@ async function boot() {
   for (const type of ['pointerdown', 'touchend', 'click', 'keydown']) {
     document.addEventListener(type, unlockEffects, { capture: true, passive: true })
   }
-  installVoicePack(state.settings)
   musicButton.addEventListener('click', () => { music.toggle() })
   effectsButton.addEventListener('click', () => { saveSettings({ sounds: !state.settings.sounds }) })
   music.subscribe((playback) => {

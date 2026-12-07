@@ -11,8 +11,7 @@ import { mountLineDrill, getExplanations, verdictText } from './trainer.js'
 import { lineEnding } from '../core/lines.js'
 import * as sound from './sound.js'
 import { resolveOpening, getCachedLines, difficultyOf } from './shared.js'
-import { mountHud } from './game.js'
-import { createCoach } from './coach.js'
+import { trackLineScore } from './game.js'
 import { eloToBand } from '../core/metrics.js'
 import { platform } from '../platform/index.js'
 import { mountSessionSponsor } from './session-sponsor.js'
@@ -30,7 +29,7 @@ export async function hasPendingSession() {
 }
 
 export async function mount(host, ctx) {
-  const { state, saveProgress, setActions, game, music, t, params = {} } = ctx
+  const { state, saveProgress, setActions, game, t, params = {} } = ctx
   host.classList.add('board-screen', 'session-screen')
   host.innerHTML = `
     <header class="session-top board-screen-top">
@@ -104,7 +103,6 @@ export async function mount(host, ctx) {
   const continueBtn = bodyEl.querySelector('.btn-continue')
 
   if (!host.isConnected) return { destroy() {} }
-  const coach = createCoach({ getSettings: () => state.settings, t, music })
   let index = 0
   let drill = null
   let hud = null
@@ -129,12 +127,10 @@ export async function mount(host, ctx) {
       explain: explainByOpening[item.openingId],
     }
     drill?.destroy()
-    coach.setOpening(opening)
     continueBtn.disabled = true
     drill = mountLineDrill(drillHost, {
       sideEn,
       t,
-      coach,
       locale: state.settings.locale,
       guided: eloToBand(state.settings.elo, state.settings.eloSource) === 'debutant',
       getSounds: () => state.settings.sounds,
@@ -161,9 +157,8 @@ export async function mount(host, ctx) {
           if (destroyed || drill !== finishedDrill) return
           drill.renderRuns()
           allSaved &&= saved
-          if (saved) coach.finished({ saved, clean: errors === 0 && !aided })
           earliestDue = Math.min(earliestDue, patched[item.line.id].due)
-          if (res) { hud?.lineEnd(res); sessionXp += res.xp }
+          if (res) sessionXp += res.xp
           if (!errors) flawlessCount++
           const gain = res ? t('session.xp', { xp: res.xp }) : ''
           drill.setFeedback(errors ? 'warn' : 'good', errors
@@ -174,7 +169,7 @@ export async function mount(host, ctx) {
         })
       },
     })
-    hud = game ? mountHud(drillHost, game, { getOpeningId: () => item.openingId, getLineId: () => item.line.id, getSounds: () => state.settings.sounds, getLocale: () => state.settings.locale }) : null
+    hud = game ? trackLineScore(game, { getOpeningId: () => item.openingId, getLineId: () => item.line.id }) : null
     // Déplacer le même nœud conserve ses écouteurs entre 2 lignes.
     drillHost.append(actionsEl)
     hud?.startLine()
@@ -195,7 +190,6 @@ export async function mount(host, ctx) {
       rememberSession(false)
       drill?.destroy()
       drill = null
-      coach.destroy()
       host.classList.remove('is-playing', 'play-screen')
       host.classList.add('session-completed')
       drillHost.hidden = true
@@ -237,7 +231,6 @@ export async function mount(host, ctx) {
     drillHost.hidden = false
     actionsEl.hidden = false
     playCurrent()
-    coach.start()
     setActions({
       next: advance,
       hint: () => drill?.hint(),
@@ -256,7 +249,6 @@ export async function mount(host, ctx) {
   return {
     destroy() {
       destroyed = true
-      coach.destroy()
       drill?.destroy()
     },
   }

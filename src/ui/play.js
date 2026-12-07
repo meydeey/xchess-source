@@ -10,7 +10,6 @@ import { Chessground } from 'chessground'
 import { Chess } from 'chess.js'
 import 'chessground/assets/chessground.base.css'
 import 'chessground/assets/chessground.cburnett.css'
-import { coachMarkup } from './coach.js'
 import * as sound from './sound.js'
 
 function destsOf(chess) {
@@ -48,21 +47,20 @@ function outcomeOf(chess) {
 // capturé une fois, pour suivre un changement de réglage en direct ; par défaut activé si omis.
 // Rend { resign(), destroy() } ; "Revenir à l'entraînement" reste piloté par l'appelant (trainer.js),
 // qui possède les boutons partagés avec le reste de l'écran.
-export function mountPlay(host, { fen, sideEn, engine, elo, onOver, t, getSounds = () => true, coach = null }) {
-  const feedback = `<p class="feedback" data-tone="neutral">${t('play.loading')}</p>`
+export function mountPlay(host, { fen, sideEn, engine, elo, onOver, t, getSounds = () => true }) {
+  const feedback = `<p class="feedback" data-tone="neutral" role="status">${t('play.loading')}</p>`
   host.innerHTML = `
     <section class="board-col">
       <div class="board-frame"><div class="cg-wrap board"></div></div>
       <div class="board-foot"><span class="eval" hidden>=</span><span class="line-name">${t('play.title')}</span></div>
     </section>
     <div class="drill-info">
-      ${coach ? `${coachMarkup(feedback, { streak: false })}<div class="play-options"></div>` : ''}
+      <div class="opening-guidance">${feedback}</div>
+      <div class="play-options"></div>
       <div class="line-head"><h2 class="mono">${t('play.title')}</h2><span class="step"></span></div>
-      ${coach ? '' : feedback}
       <ol class="sheet"></ol>
     </div>
   `
-  coach?.attach(host)
   const boardHost = host.querySelector('.board')
   const frame = host.querySelector('.board-frame')
   const stepEl = host.querySelector('.step')
@@ -167,7 +165,6 @@ export function mountPlay(host, { fen, sideEn, engine, elo, onOver, t, getSounds
       const myWin = winner === sideEn
       message = t(myWin ? 'play.win' : 'play.lose')
       tone = myWin ? 'good' : 'bad'
-      coach?.show(myWin ? 'celebration' : 'frustrated', t(myWin ? 'rd.play.mood.celebration' : 'play.over'))
     } else {
       message = t(res.key)
     }
@@ -207,7 +204,6 @@ export function mountPlay(host, { fen, sideEn, engine, elo, onOver, t, getSounds
     if (finishIfOver()) return
     st.busy = false
     setFeedback('neutral', t('play.stockfishMove', { move: mv.san }))
-    coach?.focus()
     stepEl.textContent = t('play.yourTurn')
     syncBoard(true)
   }

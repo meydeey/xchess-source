@@ -153,7 +153,7 @@ export function createGame({ state, store, persister, journal = null, navigate }
     const { saved } = append(core.newEvent('line', {
       xp,
       data: { o: canonicalOpeningId(openingId), l: core.lineKey(lineId), ph: phase, own, err: errors, aided, ms, mate: !!checkmate, mst: !!becameMastered, combo: comboMax },
-    }), { save })
+    }), { quiet: true, save })
     return { xp, bonuses, mult, saved }
   }
   function recordRush({ score, errors, ms }) {
@@ -300,94 +300,23 @@ export function createGame({ state, store, persister, journal = null, navigate }
   }
 }
 
-// ---------- HUD d'un plateau : combo et XP en direct ----------
-// mountHud(drillHost, game, { getOpeningId }) : se loge dans le `.hud-slot` du drill (trainer.js) et
-// fait monter les « +XP » au-dessus du plateau. correct() et miss() suivent chaque coup du rappel ;
-// lineEnd() affiche les bonus de fin de ligne ; startLine() remet le compteur de la ligne à 0.
-export function mountHud(drillHost, game, { getOpeningId, getLineId = () => null, getSounds = () => true, getLocale = () => 'fr' }) {
-  const slot = drillHost.querySelector('.hud-slot')
-  const frame = drillHost.querySelector('.board-frame')
-  if (!slot) return null
-  slot.innerHTML = `
-    <div class="hud" aria-live="polite">
-      <span class="hud-combo" data-tier="0"><b class="mono">0</b> ${t(getLocale(), 'game.combo')} <i class="hud-mult mono" hidden></i></span>
-      <span class="hud-xp"><b class="mono">+0</b> ${t(getLocale(), 'game.lineXp')}</span>
-      <span class="hud-boost mono" hidden></span>
-    </div>
-  `
-  const comboEl = slot.querySelector('.hud-combo')
-  const comboNum = comboEl.querySelector('b')
-  const multEl = slot.querySelector('.hud-mult')
-  const xpEl = slot.querySelector('.hud-xp b')
-  const boostEl = slot.querySelector('.hud-boost')
+// Opening practice keeps the combo and XP accounting while showing the result inline.
+export function trackLineScore(game, { getOpeningId, getLineId }) {
   let lineXp = 0
   let comboMax = 0
-
-  function tierOf(c) {
-    return c >= 50 ? 3 : c >= 25 ? 2 : c >= 10 ? 1 : 0
-  }
-  // Le bandeau de bonus se calcule au début de la ligne : après son enregistrement, la même ligne
-  // compterait comme déjà jouée et afficherait à tort une XP réduite pour le passage qui vient de finir.
-  function paintBoost() {
-    const bonus = game.multiplierFor(getOpeningId(), Date.now(), getLineId())
-    boostEl.hidden = bonus === 1
-    boostEl.dataset.tone = bonus < 1 ? 'low' : 'high'
-    boostEl.textContent = bonus < 1 ? t(getLocale(), 'game.replayedXp', { multiplier: new Intl.NumberFormat(getLocale()).format(bonus) }) : `XP ×${bonus}`
-  }
-  function paint() {
-    const c = game.combo
-    comboNum.textContent = c
-    comboEl.dataset.tier = tierOf(c)
-    const m = core.comboMultiplier(c)
-    multEl.hidden = m === 1
-    multEl.textContent = `×${new Intl.NumberFormat(getLocale()).format(m)}`
-    xpEl.textContent = `+${lineXp}`
-  }
-  function float(text, tone = 'good') {
-    if (!frame) return
-    const el = document.createElement('span')
-    el.className = 'xp-float'
-    el.dataset.tone = tone
-    el.textContent = text
-    frame.append(el)
-    setTimeout(() => el.remove(), 1100)
-  }
-  function bump() {
-    comboEl.classList.remove('bump')
-    void comboEl.offsetWidth
-    comboEl.classList.add('bump')
-  }
-  paint()
-  paintBoost()
   return {
     correct() {
-      const r = game.hit(getOpeningId(), getLineId())
-      lineXp += r.xp
-      comboMax = Math.max(comboMax, r.combo)
-      float(`+${r.xp}`)
-      bump()
-      if (r.combo % 5 === 0) sound.play('combo', { sounds: getSounds(), level: r.combo })
-      paint()
+      const result = game.hit(getOpeningId(), getLineId())
+      lineXp += result.xp
+      comboMax = Math.max(comboMax, result.combo)
     },
-    miss() {
-      const lost = game.miss()
-      if (lost >= 5) float(t(getLocale(), 'game.comboLost', { count: lost }), 'bad')
-      paint()
-    },
+    miss() { game.miss() },
     startLine() {
       lineXp = 0
       comboMax = game.combo
-      paint()
-      paintBoost()
-    },
-    lineEnd({ xp, bonuses, mult }) {
-      bonuses.forEach((b, i) => setTimeout(() => float(`+${Math.round(b.xp * mult)} ${t(getLocale(), `bonus.${b.key}`)}`, 'bonus'), 250 + i * 380))
-      lineXp = xp
-      paint()
     },
     get lineXp() { return lineXp },
     get comboMax() { return comboMax },
-    refresh: paint,
   }
 }
 

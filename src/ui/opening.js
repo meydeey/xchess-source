@@ -11,6 +11,7 @@ import { nextLines, styleOf } from '../core/opening-search.js'
 import { platform } from '../platform/index.js'
 import { runGeneration, mountGeneratePanel } from './generate.js'
 import { mountPlay } from './play.js'
+import * as sound from './sound.js'
 import { bindHearts, heartButton, miniBoard } from './kit.js'
 import { difficultyBadge } from './reward-art.js'
 import { describe, winRate } from './library.js'
@@ -181,6 +182,10 @@ export async function mount(host, ctx) {
     const next = step + delta
     if (next < 0 || next > line.moves.length) return
     step = next
+    if (delta > 0) {
+      sound.unlock()
+      sound.playMove(played[step - 1], { playerColor: opening.side[0], sounds: state.settings.sounds })
+    }
     const focused = document.activeElement
     renderStep()
     // A disabled arrow loses the focus: keep it in the reader.

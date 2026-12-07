@@ -85,9 +85,11 @@ export function mount(host, ctx) {
   }
   function render() {
     const color = chess.turn() === 'w' ? 'white' : 'black'
+    const blocked = chess.isGameOver() || pendingPromotion
     cg.set({
       fen: chess.fen(), orientation, turnColor: color, check: chess.inCheck(), lastMove,
-      movable: { color: chess.isGameOver() || pendingPromotion ? undefined : color, dests: chess.isGameOver() || pendingPromotion ? new Map() : destinations(chess) },
+      animation: { enabled: !pendingPromotion },
+      movable: { color: blocked ? undefined : color, dests: blocked ? new Map() : destinations(chess) },
     })
     statusEl.textContent = status()
     const moves = chess.history()
@@ -114,6 +116,7 @@ export function mount(host, ctx) {
     const piece = chess.get(orig)
     if (piece?.type === 'p' && (dest[1] === '1' || dest[1] === '8')) {
       pendingPromotion = { orig, dest }
+      render()
       showPromotion(promotionEl, { dest, color: piece.color, orientation, t })
       return
     }
@@ -151,6 +154,8 @@ export function mount(host, ctx) {
     frame.scrollIntoView({ block: 'center', behavior: 'auto' })
   })
   host.querySelector('.arena-flip').addEventListener('click', () => {
+    pendingPromotion = null
+    promotionEl.hidden = true
     orientation = orientation === 'white' ? 'black' : 'white'
     render()
   })

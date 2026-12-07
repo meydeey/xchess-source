@@ -10,7 +10,7 @@ const control = { id: 'control', fen: '8/p6R/kp6/8/1PK2n2/7p/7r/8 b - - 5 45', m
 describe('exercices', () => {
   test('le pack livré respecte son index et couvre les catégories', () => {
     const index = JSON.parse(readFileSync(new URL('../public/packs/index.json', import.meta.url)))
-    expect(index.packs).toHaveLength(5)
+    expect(index.packs).toHaveLength(6)
     const ids = new Set()
     const sourceIds = new Set()
     for (const manifest of index.packs) {
@@ -23,11 +23,14 @@ describe('exercices', () => {
         expect(ids.has(puzzle.id)).toBe(false)
         ids.add(puzzle.id)
         const sourceId = puzzle.id.split('@')[0]
-        if (manifest.mode === 'mate1' || manifest.minRating === 2800) expect(sourceIds.has(sourceId)).toBe(false)
+        if (manifest.mode || manifest.minRating === 2800) expect(sourceIds.has(sourceId)).toBe(false)
         sourceIds.add(sourceId)
       }
       if (manifest.mode === 'mate1') {
         expect(pack.puzzles).toHaveLength(7200)
+      } else if (manifest.mode === 'general') {
+        expect(pack.puzzles.length).toBeGreaterThanOrEqual(20000)
+        expect(pack.puzzles.every((p) => p.rating >= 400 && p.rating <= 3000 && !p.themes.includes('mateIn1'))).toBe(true)
       } else if (manifest.minRating === 2800) {
         expect(pack.puzzles).toHaveLength(1600)
         expect(pack.puzzles.every((p) => p.rating >= 2800 && p.rating <= 3000)).toBe(true)
@@ -55,6 +58,32 @@ describe('exercices', () => {
       expect(chess.isCheckmate()).toBe(true)
     }
   })
+  test('new exercise boards are legal, distinct and expand coverage near beginner and expert ratings', () => {
+    const { packs } = JSON.parse(readFileSync(new URL('../public/packs/index.json', import.meta.url)))
+    const positions = new Set()
+    for (const { file, mode } of packs) {
+      const { puzzles } = JSON.parse(readFileSync(new URL(`../public/packs/${file}`, import.meta.url)))
+      for (const puzzle of puzzles) {
+        const chess = new Chess(puzzle.fen)
+        const start = playUci(chess, puzzle.moves[0])
+        if (mode === 'general') expect(start).toBeTruthy()
+        if (!start) continue
+        const position = chess.fen().split(' ', 4).join(' ')
+        if (mode === 'general') {
+          expect(positions.has(position)).toBe(false)
+          for (const uci of puzzle.moves.slice(1)) expect(playUci(chess, uci)).toBeTruthy()
+        }
+        positions.add(position)
+      }
+    }
+    const { puzzles } = JSON.parse(readFileSync(new URL('../public/packs/puzzles-coverage-2026-12.json', import.meta.url)))
+    const beginner = puzzles.filter(({ rating }) => rating >= 540 && rating <= 660)
+    expect(beginner.filter(({ cat }) => cat === 'defense').length).toBeGreaterThanOrEqual(125)
+    expect(beginner.filter(({ themes }) => themes.includes('pin')).length).toBeGreaterThanOrEqual(120)
+    const expert = puzzles.filter(({ rating }) => rating >= 2940)
+    expect(expert.filter(({ themes }) => themes.includes('fork')).length).toBeGreaterThanOrEqual(35)
+    expect(expert.filter(({ themes }) => themes.includes('pin')).length).toBeGreaterThanOrEqual(35)
+  }, 20000)
   test('all new mate boards are distinct and equally distributed by rating band and color', () => {
     const packs = JSON.parse(readFileSync(new URL('../public/packs/index.json', import.meta.url))).packs
     const positions = new Set()

@@ -5,7 +5,6 @@ import { ELO_SOURCE_LABEL, escapeHtml } from './shared.js'
 import { GOALS, DEFAULT_GOAL } from '../core/game.js'
 import { LOCALE_NAMES, resolveLocale } from '../i18n.js'
 import * as sound from './sound.js'
-import { installVoicePack } from './coach-voice.js'
 import { MUSIC_TRACKS } from './music.js'
 
 export async function mount(host, ctx) {
@@ -57,9 +56,6 @@ export async function mount(host, ctx) {
         <input type="checkbox" class="f-sounds" ${s.sounds ? 'checked' : ''}> ${t('settings.sounds')}
         <button type="button" class="btn-test-sound link">${t('settings.testSound')}</button>
       </label>
-      <label class="checkbox">
-        <input type="checkbox" class="f-voices" ${s.coachVoices ? 'checked' : ''}> ${t('rd.play.voices')}
-      </label>
       <label>${t('settings.boardTheme')}
         <select class="f-board-theme">
           ${BOARD_THEMES.map((theme) => {
@@ -108,19 +104,13 @@ export async function mount(host, ctx) {
 
   host.querySelector('.f-locale').addEventListener('change', async (event) => {
     await saveSettings({ locale: event.target.value })
-    installVoicePack(state.settings)
     ctx.navigate('#/settings')
   })
 
   eloEl.addEventListener('change', () => { saveSettings({ elo: Number(eloEl.value) || 0 }); refreshBandHint() })
   sourceEl.addEventListener('change', () => { saveSettings({ eloSource: sourceEl.value }); refreshBandHint() })
   newEl.addEventListener('change', () => saveSettings({ newPerDay: Math.max(1, Number(newEl.value) || 1) }))
-  soundsEl.addEventListener('change', () => saveSettings({ sounds: soundsEl.checked }).then(() => installVoicePack(state.settings)))
-  const voicesEl = host.querySelector('.f-voices')
-  voicesEl.addEventListener('change', async () => {
-    await saveSettings({ coachVoices: voicesEl.checked })
-    installVoicePack(state.settings)
-  })
+  soundsEl.addEventListener('change', () => saveSettings({ sounds: soundsEl.checked }))
   host.querySelector('.f-goal').addEventListener('change', (e) => saveSettings({ dailyGoal: Number(e.target.value) }))
   boardThemeEl.addEventListener('change', async () => {
     const theme = boardThemeEl.value

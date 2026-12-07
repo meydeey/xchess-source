@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { deriveMateTraining, derivePuzzleTraining, glickoPuzzleResult, trainingTarget, chooseTrainingPuzzle, needsPuzzleGuidance } from '../src/core/puzzle-training.js'
+import { deriveMateTraining, derivePuzzleTraining, deriveThemeTraining, glickoPuzzleResult, trainingTarget, chooseTrainingPuzzle, needsPuzzleGuidance } from '../src/core/puzzle-training.js'
 
 const event = (ref, cat, rating, result, errors = 0, at = 0, aided = false) => ({ ref, cat, rating, result, errors, at, aided })
 const puzzle = (id, cat, rating) => ({ id, cat, rating, themes: ['fork'] })
@@ -80,6 +80,24 @@ describe('adaptive puzzle training', () => {
     expect(improved.rating).toBeGreaterThan(start.rating)
     expect(deriveMateTraining([win, loss]).rating).toBeLessThan(improved.rating)
     expect(deriveMateTraining([win], { maxRating: 520 }).rating).toBe(520)
+  })
+
+  test('a motif has one rating across categories, based on distinct unassisted attempts', () => {
+    const options = { theme: 'fork', elo: 400 }
+    const win = { ...event('win', 'tactics', 600, 'solved', 0, 1), mode: 'theme', theme: 'fork' }
+    const loss = { ...event('loss', 'defense', 650, 'solved', 1, 2), mode: 'theme', theme: 'fork' }
+    const improved = deriveThemeTraining([win, win, { ...loss, aided: true }, { ...loss, theme: 'pin' }], options)
+    expect(improved.count).toBe(1)
+    expect(improved.rating).toBeGreaterThan(600)
+    expect(deriveThemeTraining([win, loss], options).rating).toBeLessThan(improved.rating)
+    expect(deriveThemeTraining([win], { ...options, maxRating: 610 }).rating).toBe(610)
+  })
+
+  test('a motif draws near its own rating even when another category has an easier position', () => {
+    const pool = [puzzle('easy', 'attack', 600), puzzle('hard', 'defense', 2800), puzzle('expert', 'technique', 2998)]
+    const options = { theme: 'fork', random: () => 0 }
+    expect(chooseTrainingPuzzle(pool, options)?.id).toBe('easy')
+    expect(chooseTrainingPuzzle(pool, { ...options, themeTraining: { rating: 3000 } })?.id).toBe('expert')
   })
 
   test('progressive mates prefer fresh boards near the target and avoid session repeats', () => {

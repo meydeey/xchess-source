@@ -14,6 +14,7 @@ import { homeRedesignMessages } from './i18n-redesign-home.js'
 import { openingsRedesignMessages } from './i18n-redesign-openings.js'
 import { progressRedesignMessages } from './i18n-redesign-progress.js'
 import { playRedesignMessages } from './i18n-redesign-play.js'
+import { revengeMessages } from './i18n-revenge.js'
 
 export const LOCALE_NAMES = { en: 'English', fr: 'Français', es: 'Español', 'pt-BR': 'Português (Brasil)', de: 'Deutsch' }
 export const LOCALES = Object.keys(LOCALE_NAMES)
@@ -32,7 +33,7 @@ export function deviceLocale() {
 
 const redesign = Object.fromEntries(LOCALES.map((locale) => [locale, {
   ...homeRedesignMessages[locale], ...openingsRedesignMessages[locale],
-  ...progressRedesignMessages[locale], ...playRedesignMessages[locale],
+  ...progressRedesignMessages[locale], ...playRedesignMessages[locale], ...revengeMessages[locale],
 }]))
 
 export const messages = {

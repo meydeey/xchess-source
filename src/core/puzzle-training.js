@@ -80,6 +80,15 @@ export function deriveMateTraining(attempts = [], { elo = 400, source = 'chessco
   }, start)
 }
 
+export function deriveThemeTraining(attempts = [], { theme, elo = 400, source = 'chesscom', maxRating = MAX_TRAINING_RATING } = {}) {
+  const relevant = attempts.filter((attempt) => attempt?.mode === 'theme' && attempt.theme === theme)
+  const start = { ...START, rating: Math.min(initialTarget(elo, source), maxRating), rd: 125 }
+  return ratedAttempts(relevant).reduce((player, attempt) => {
+    const next = rateAttempt(player, attempt)
+    return { ...next, rating: Math.min(next.rating, maxRating) }
+  }, start)
+}
+
 export function derivePuzzleTraining(attempts = [], { elo, source = 'chesscom' } = {}) {
   const start = elo == null ? START : { ...START, rating: initialTarget(elo, source), rd: 125 }
   const result = Object.fromEntries(CATEGORIES.map((cat) => [cat, { ...start }]))
@@ -116,7 +125,7 @@ function dueRetry(puzzles, attempts, recent) {
 
 export function chooseTrainingPuzzle(puzzles, {
   mode: requestedMode = 'mixed', theme = null, attempts = [], recent = [], turn = 0,
-  elo = 400, source = 'chesscom', random = Math.random, mateTraining, training,
+  elo = 400, source = 'chesscom', random = Math.random, mateTraining, themeTraining, training,
 } = {}) {
   const mode = theme === 'mateIn1' ? 'mate1' : requestedMode
   const ratingWindow = 60
@@ -125,8 +134,13 @@ export function chooseTrainingPuzzle(puzzles, {
     mode, target: trainingTarget(mateTraining ?? deriveMateTraining(attempts, { elo, source })),
     ratingWindow, recent, seen, random,
   })
+  if (theme) {
+    const pool = puzzles.filter((item) => item.themes.includes(theme))
+    const estimate = themeTraining ?? deriveThemeTraining(attempts, { elo, source, theme })
+    return selectPuzzle(pool, { mode: 'mixed', target: trainingTarget(estimate), ratingWindow, recent, seen, random })
+  }
   training ??= derivePuzzleTraining(attempts, { elo, source })
-  const pool = theme ? puzzles.filter((item) => item.themes.includes(theme)) : puzzles
+  const pool = puzzles
   if (!pool.length) return null
   if (mode === 'mixed' && turn % 4 === 3) {
     const due = dueRetry(pool, attempts, recent)

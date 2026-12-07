@@ -1,5 +1,22 @@
 /* Exercises: the choices, then the game screens of puzzles, Rush and Arena. */
 .exercise-choices > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.exercise-revenge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 60px;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.exercise-revenge strong, .exercise-revenge small { display: block; }
+.exercise-revenge small { color: var(--muted); }
+.exercise-revenge > [aria-hidden] { color: var(--ct); font-size: 1.5rem; }
+.exercise-revenge:hover { background: var(--raise); text-decoration: none; }
+.exercise-revenge:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .exercise-warm {
   position: relative;
   display: grid;
