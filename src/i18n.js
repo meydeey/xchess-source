@@ -3,7 +3,7 @@ import { trainingMessages } from './i18n-training.js'
 import { gameMessages } from './i18n-game.js'
 import { challengeMessages } from './i18n-challenges.js'
 import { masteryMessages } from './i18n-mastery.js'
-import { boardMessages } from './i18n-board-themes.js'
+import { appearanceMessages, boardMessages } from './i18n-board-themes.js'
 import { coachMessages } from './i18n-coach.js'
 import { musicMessages } from './i18n-music.js'
 import { openingPracticeMessages } from './i18n-opening-practice.js'
@@ -33,7 +33,7 @@ export function deviceLocale() {
 
 const redesign = Object.fromEntries(LOCALES.map((locale) => [locale, {
   ...homeRedesignMessages[locale], ...openingsRedesignMessages[locale],
-  ...progressRedesignMessages[locale], ...playRedesignMessages[locale], ...revengeMessages[locale],
+  ...progressRedesignMessages[locale], ...playRedesignMessages[locale], ...revengeMessages[locale], ...appearanceMessages[locale],
 }]))
 
 export const messages = {

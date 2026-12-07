@@ -1,4 +1,4 @@
-Release: `d6994ef29f59`
+Release: `508b3b92878b`
 
 # XChess source
 

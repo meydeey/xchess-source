@@ -5,6 +5,7 @@ import './style.css'
 import './board-themes.css'
 import './visual-shell.css'
 import './kit.css'
+import './appearance.css'
 import { platform } from './platform/index.js'
 import { createPersister } from './platform/persister.js'
 import { canonicalOpeningId, selection } from './data.js'
@@ -30,7 +31,9 @@ import * as settings from './ui/settings.js'
 import * as selftest from './ui/selftest.js'
 import { createMusic, MUSIC_TRACKS } from './ui/music.js'
 import { openMusicAudio, unlock as unlockSound } from './ui/sound.js'
-import { boardThemesFor, equippedBoardTheme } from './core/board-themes.js'
+import { boardThemesFor } from './core/board-themes.js'
+import { resolveAppearance } from './core/appearance.js'
+import { applyAppearance } from './ui/appearance.js'
 import { createGame, renderChip } from './ui/game.js'
 import { deviceLocale, resolveLocale, t } from './i18n.js'
 
@@ -54,7 +57,7 @@ let mountToken = 0
 let game = null // contrôleur du jeu (src/ui/game.js), créé au démarrage après l'état
 let availableBoardThemes = boardThemesFor()
 function applyBoardTheme() {
-  document.documentElement.dataset.boardTheme = equippedBoardTheme(state.settings, availableBoardThemes)
+  applyAppearance(document.documentElement, resolveAppearance(state.settings, availableBoardThemes))
 }
 
 // ---------- sauvegarde confirmée (spec V2, L0 point 8) et message temporaire ----------

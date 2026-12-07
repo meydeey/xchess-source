@@ -1,6 +1,6 @@
 // Réglages (spec section 7.5) : Elo et sa source, nouvelles lignes par jour, sons.
 import { eloToBand } from '../core/metrics.js'
-import { BOARD_THEMES, equippedBoardTheme } from '../core/board-themes.js'
+import { mountAppearanceSettings } from './appearance-settings.js'
 import { ELO_SOURCE_LABEL, escapeHtml } from './shared.js'
 import { GOALS, DEFAULT_GOAL } from '../core/game.js'
 import { LOCALE_NAMES, resolveLocale } from '../i18n.js'
@@ -8,12 +8,13 @@ import * as sound from './sound.js'
 import { MUSIC_TRACKS } from './music.js'
 
 export async function mount(host, ctx) {
-  const { state, availableBoardThemes, saveSettings, resetAllProgress, downloadBackup, restoreBackup, notify, setActions, t, music } = ctx
+  const { state, saveSettings, resetAllProgress, downloadBackup, restoreBackup, notify, setActions, t, music } = ctx
   const s = state.settings
   const locale = resolveLocale(s.locale)
   host.innerHTML = `
     <p class="eyebrow"><a href="#/">${t('nav.today')}</a></p>
     <h1>${t('settings.title')}</h1>
+    <details class="appearance-settings"></details>
     <section class="music-settings" aria-labelledby="music-title">
       <h2 id="music-title">${t('music.title')}</h2>
       <div class="music-settings-controls">
@@ -56,15 +57,6 @@ export async function mount(host, ctx) {
         <input type="checkbox" class="f-sounds" ${s.sounds ? 'checked' : ''}> ${t('settings.sounds')}
         <button type="button" class="btn-test-sound link">${t('settings.testSound')}</button>
       </label>
-      <label>${t('settings.boardTheme')}
-        <select class="f-board-theme">
-          ${BOARD_THEMES.map((theme) => {
-            const available = availableBoardThemes.includes(theme)
-            const name = t(`board.${theme}`)
-            return `<option value="${theme}" ${available ? '' : 'disabled'}>${available ? name : t('settings.boardThemeLocked', { theme: name })}</option>`
-          }).join('')}
-        </select>
-      </label>
     </form>
     <section class="backup-settings" aria-labelledby="backup-title">
       <h2 id="backup-title">${t('settings.backup')}</h2>
@@ -90,9 +82,7 @@ export async function mount(host, ctx) {
   const sourceEl = host.querySelector('.f-source')
   const newEl = host.querySelector('.f-new')
   const soundsEl = host.querySelector('.f-sounds')
-  const boardThemeEl = host.querySelector('.f-board-theme')
-  const selectedBoardTheme = () => equippedBoardTheme(state.settings, availableBoardThemes)
-  boardThemeEl.value = selectedBoardTheme()
+  mountAppearanceSettings(host.querySelector('.appearance-settings'), ctx)
   const bandHint = host.querySelector('.band-hint')
   if (ctx.params?.help) host.querySelector('.app-information summary').focus()
 
@@ -112,18 +102,6 @@ export async function mount(host, ctx) {
   newEl.addEventListener('change', () => saveSettings({ newPerDay: Math.max(1, Number(newEl.value) || 1) }))
   soundsEl.addEventListener('change', () => saveSettings({ sounds: soundsEl.checked }))
   host.querySelector('.f-goal').addEventListener('change', (e) => saveSettings({ dailyGoal: Number(e.target.value) }))
-  boardThemeEl.addEventListener('change', async () => {
-    const theme = boardThemeEl.value
-    boardThemeEl.value = selectedBoardTheme()
-    if (boardThemeEl.disabled || !availableBoardThemes.includes(theme) || theme === boardThemeEl.value) return
-    boardThemeEl.disabled = true
-    try {
-      await saveSettings({ boardTheme: theme })
-    } finally {
-      boardThemeEl.value = selectedBoardTheme()
-      boardThemeEl.disabled = false
-    }
-  })
   host.querySelector('.btn-test-sound').addEventListener('click', async () => {
     try { await sound.test() } catch (error) { notify(t('settings.soundError', { reason: String(error) })) }
   })
