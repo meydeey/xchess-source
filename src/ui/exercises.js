@@ -248,6 +248,10 @@ export async function mount(host, ctx) {
     if (entries[0]?.contentRect.width > 0) cg.redrawAll()
   })
   ro.observe(frame)
+  // Mobile reward banners can move the board without resizing it or scrolling the page.
+  const refreshBoardBounds = () => cg.state.dom.bounds.clear()
+  boardEl.addEventListener('touchstart', refreshBoardBounds, { capture: true, passive: true })
+  boardEl.addEventListener('mousedown', refreshBoardBounds, { capture: true, passive: true })
 
   function feedback(tone, text) {
     feedbackEl.dataset.tone = tone
