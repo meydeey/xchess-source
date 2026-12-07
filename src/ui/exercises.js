@@ -12,10 +12,10 @@ import { showPromotion } from './promotion.js'
 import { scene } from './kit.js'
 
 const EXTRA_MODES = ['mate1-series', 'mate1-timed']
-const SKILL_MODES = ['mixed', 'attack', 'tactics', 'defense', 'technique']
+const SKILL_MODES = ['mate1', 'mixed', 'attack', 'tactics', 'defense', 'technique']
 const ART = {
   mixed: 'mixed', attack: 'attack', tactics: 'tactics', defense: 'defense', technique: 'technique', themes: 'motifs',
-  mate1: 'mate1', 'mate1-series': 'series', 'mate1-timed': 'timed', rush: 'rush', arena: 'arena', revenge: 'defense',
+  mate1: 'mate1', 'mate1-series': 'series', 'mate1-timed': 'timed', rush: 'rush', arena: 'arena', revenge: 'revenge',
 }
 // 1 colour per choice, kept on its game screen.
 const HUE = {
@@ -35,15 +35,11 @@ function mountHub(host, { t, game, state, setActions }) {
   host.innerHTML = `
     <div class="exercise-choices x-stack">
       <h1 class="x-visually-hidden">${t('exercises.title')}</h1>
-      <a class="exercise-revenge" data-hue="blue" href="#/exercises/revenge">
-        <span><strong>${t('mode.revenge')}</strong><small>${t('mode.revenge.summary')}</small></span>
-        <span aria-hidden="true">›</span>
-      </a>
-      <section class="exercise-warm" data-hue="violet" aria-labelledby="exercise-warmup">
-        ${scene(ART.mate1, 'exercise-warm-art')}
-        <h2 id="exercise-warmup">${t('mode.mate1')}</h2>
-        <p>${t('rd.progress.warmup')}</p>
-        <a class="x-btn x-btn-primary x-btn-big" href="#/exercises/mate1">${t('exercises.playOne')}</a>
+      <section class="exercise-warm" data-hue="blue" aria-labelledby="exercise-featured">
+        ${scene(ART.revenge, 'exercise-warm-art')}
+        <h2 id="exercise-featured">${t('mode.revenge')}</h2>
+        <p>${t('mode.revenge.summary')}</p>
+        <a class="x-btn x-btn-primary x-btn-big" href="#/exercises/revenge">${t('revenge.start')}</a>
       </section>
       <section aria-labelledby="exercise-skills">
         <header class="x-head"><h2 class="x-title" id="exercise-skills">${t('rd.progress.skills')}</h2><span class="x-note x-num">${t(solved === 1 || (solved === 0 && state.settings.locale === 'fr') ? 'rd.progress.solvedOne' : 'rd.progress.solved', { count })}</span></header>

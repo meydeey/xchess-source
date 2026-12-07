@@ -1,22 +1,5 @@
 /* Exercises: the choices, then the game screens of puzzles, Rush and Arena. */
 .exercise-choices > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
-.exercise-revenge {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 60px;
-  padding: 10px 16px;
-  border: 1px solid var(--line);
-  border-radius: 17px;
-  background: var(--surface);
-  color: var(--ink);
-}
-.exercise-revenge strong, .exercise-revenge small { display: block; }
-.exercise-revenge small { color: var(--muted); }
-.exercise-revenge > [aria-hidden] { color: var(--ct); font-size: 1.5rem; }
-.exercise-revenge:hover { background: var(--raise); text-decoration: none; }
-.exercise-revenge:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .exercise-warm {
   position: relative;
   display: grid;
@@ -27,6 +10,7 @@
   border-radius: 20px;
   background: #160d2b;
 }
+.exercise-warm[data-hue='blue'] { background: #0d152d; }
 .exercise-warm[data-hue='green'] { background: var(--cd); }
 .exercise-warm > * { position: relative; margin: 0; }
 .exercise-warm > .exercise-warm-art { position: absolute; top: 0; left: 0; width: 100%; height: 190px; object-fit: cover; }
@@ -70,6 +54,7 @@
   .exercise-choices { gap: 14px; }
   .exercise-choices > section { gap: 8px; }
   .exercise-choices .exercise-warm { min-height: 18vh; padding-block: 14px; gap: 6px; }
+  .exercise-choices .exercise-warm[data-hue='blue'] { min-height: max(190px, 23vh); }
   .exercise-choices .x-btn-big { min-height: 48px; }
   .exercise-skills .exercise-tile { grid-template-columns: 38% minmax(0, 1fr); align-content: stretch; min-height: 11vh; }
   .exercise-skills .exercise-tile { position: relative; }
@@ -80,7 +65,7 @@
 }
 @media (min-width: 1180px) {
   .exercise-motifs-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .exercise-skills { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .exercise-skills { grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .exercise-skills .exercise-tile { grid-template-columns: minmax(0, 1fr); align-content: start; }
   .exercise-skills .exercise-tile-art { position: static; width: 100%; height: clamp(84px, 15vh, 240px); }
   .exercise-skills .exercise-tile-copy { grid-column: 1; align-content: start; padding: 10px 10px 12px; border-top: 3px solid var(--c); border-left: 0; }

@@ -7,7 +7,7 @@ const CACHE = 'xchess-__XCHESS_RELEASE__'
 const INFO_PAGES = ['./support.html', './privacy.html']
 const PACKS = ['index', 'puzzles-2026-09', 'puzzles-motifs-2026-10', 'puzzles-advanced-2026-10', 'puzzles-mate1-2026-12', 'puzzles-expert-2026-12', 'puzzles-coverage-2026-12']
 const SHELL = ['./', ...INFO_PAGES, './info.css', './manifest.webmanifest', './favicon.ico', './favicon.svg', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './engine/stockfish-19-lite-single.js', './engine/stockfish-19-lite-single.wasm', ...PACKS.map((name) => `./packs/${name}.json`)]
-const SCENES = ['daily', 'throne', 'opening', 'mixed', 'attack', 'tactics', 'defense', 'technique', 'motifs', 'mate1', 'series', 'timed', 'rush', 'arena']
+const SCENES = ['daily', 'throne', 'opening', 'mixed', 'attack', 'tactics', 'defense', 'technique', 'motifs', 'mate1', 'series', 'timed', 'rush', 'arena', 'revenge']
 const OBJECTS = [
   ...Array.from({ length: 11 }, (_, index) => `rank-${index}`), ...Array.from({ length: 5 }, (_, index) => `tier-${index + 1}`),
   'lines', 'volumes', 'openings', 'streak', 'goal', 'flawless', 'mastered', 'due', 'gambits', 'mates', 'chests', 'quests', 'ecos',

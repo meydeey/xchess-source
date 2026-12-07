@@ -6,7 +6,7 @@ import 'chessground/assets/chessground.cburnett.css'
 import '../kit.css'
 import { escapeHtml } from './shared.js'
 
-export const SCENES = ['daily', 'throne', 'opening', 'mixed', 'attack', 'tactics', 'defense', 'technique', 'motifs', 'mate1', 'series', 'timed', 'rush', 'arena']
+export const SCENES = ['daily', 'throne', 'opening', 'mixed', 'attack', 'tactics', 'defense', 'technique', 'motifs', 'mate1', 'series', 'timed', 'rush', 'arena', 'revenge']
 export const sceneUrl = (name) => `/art/scene-${name}.webp`
 export function scene(name, className = '') {
   return `<img class="x-scene ${className}" src="${sceneUrl(name)}" alt="" decoding="async" loading="lazy">`
