@@ -1,56 +1,747 @@
 {
-  "boards": [
-    {"id": "club","name": "Salle de club","light": "#eee8d6","dark": "#527463","rim": "#1b2d27","edge": "#a58b65","surface": "felt","photos": ["paper","felt"]},
-    {"id": "venato","name": "Marbre fumé","light": "#ddd1bc","dark": "#795e5c","rim": "#372e39","edge": "#b79c79","surface": "marble","photos": ["marble","marble"]},
-    {"id": "glacier","name": "Glacier","light": "#dbedf7","dark": "#4f8ba7","rim": "#1b3349","edge": "#94bed7","surface": "frost","photos": ["ice","ice"]},
-    {"id": "titanium","name": "Acier brossé","light": "#c9d1d8","dark": "#546577","rim": "#252d3b","edge": "#93aab9","surface": "brushed","photos": ["steel","steel"]},
-    {"id": "ultraviolet","name": "Ultraviolet","light": "#6d59ce","dark": "#1d1337","rim": "#181228","edge": "#bd78ff","surface": "circuits","photos": []},
-    {"id": "acid","name": "Citron acide","light": "#caff55","dark": "#295343","rim": "#1c3024","edge": "#a2cc53","surface": "halftone","photos": []},
-    {"id": "lagon","name": "Lagon","light": "#97f6e1","dark": "#087b9b","rim": "#0d394a","edge": "#50bdc5","surface": "ripples","photos": []},
-    {"id": "outremer","name": "Outremer","light": "#bacfff","dark": "#2345c4","rim": "#172765","edge": "#839ff9","surface": "inlay","photos": []},
-    {"id": "papaya","name": "Papaye","light": "#ffe090","dark": "#be434a","rim": "#532326","edge": "#e89961","surface": "papaya","photos": []},
-    {"id": "raspberry","name": "Framboise","light": "#ffd3f1","dark": "#a63574","rim": "#4e1640","edge": "#f187c7","surface": "checkered","photos": []},
-    {"id": "original","name": "Bois XChess","light": "#e0d8cd","dark": "#68635e","rim": "#271d17","edge": "#957654","surface": "wood","photos": ["maple","slate"]},
-    {"id": "walnut","name": "Noyer fumé","light": "#dbb68a","dark": "#6a422b","rim": "#231812","edge": "#9f7652","surface": "wood","photos": ["maple","walnut"]},
-    {"id": "slate","name": "Ardoise","light": "#c9cdd1","dark": "#4a535e","rim": "#1b2026","edge": "#63707b","surface": "slate","photos": ["paper","slate"]},
-    {"id": "marble","name": "Marbre vert","light": "#d8ddd4","dark": "#3e5c4e","rim": "#16211c","edge": "#6d8874","surface": "marble","photos": ["paper","marble"]},
-    {"id": "brass","name": "Laiton & carbone","light": "#b4aa96","dark": "#3b4148","rim": "#14171a","edge": "#b59a64","surface": "metal","photos": ["maple","slate"]},
-    {"id": "basalt","name": "Basalte","light": "#d6c3a5","dark": "#6b4c3b","rim": "#1e1714","edge": "#846651","surface": "stone","photos": ["paper","slate"]},
-    {"id": "vellum","name": "Vélin","light": "#ddd7c9","dark": "#465362","rim": "#171c22","edge": "#8d8d86","surface": "paper","photos": ["paper","slate"]},
-    {"id": "matrix","name": "Matrix","light": "#abccad","dark": "#143e30","rim": "#0b231a","edge": "#57a777","surface": "matrix","photos": []},
-    {"id": "sakura","name": "Sakura","light": "#f9dbd8","dark": "#a16a81","rim": "#422841","edge": "#cc94a5","surface": "sakura","photos": ["ceramic","ceramic"]},
-    {"id": "japan","name": "Estampe japonaise","light": "#e9d1aa","dark": "#365265","rim": "#201d25","edge": "#957458","surface": "lacquer","photos": ["paper","paper"]}
-  ],
-  "sets": [
-    {"id": "classic","name": "Staunton","colors": ["#fdf4dc","#192933"]},
-    {"id": "venato","name": "Marbre sculpté","colors": ["#c4b9a3","#403541"]},
-    {"id": "titanium","name": "Titane","colors": ["#a3b2c1","#253a51"]},
-    {"id": "neon","name": "Tubes néon","colors": ["#adf8f8","#3d0b4a"]},
-    {"id": "riso","name": "Riso","colors": ["#fff0a4","#3c145f"]},
-    {"id": "enamel","name": "Émail","colors": ["#e88b45","#233878"]},
-    {"id": "opal","name": "Verre opalin","colors": ["#c0e9f6","#613556"]},
-    {"id": "bauhaus","name": "Bauhaus","colors": ["#f8e6ca","#12383b"]},
-    {"id": "prism","name": "Obsidienne","colors": ["#d6e4ed","#293549"]},
-    {"id": "engraved","name": "Laiton","colors": ["#ebcf91","#53423d"]},
-    {"id": "nordic","name": "Bois tourné","colors": ["#ddb77e","#6c3b24"]},
-    {"id": "ink","name": "Encre","colors": ["#fff9ef","#161419"]},
-    {"id": "lacquer","name": "Kyōto","colors": ["#f6e6c5","#14283f"]},
-    {"id": "deco","name": "Art déco","colors": ["#f6e6bd","#18383e"]},
-    {"id": "alloy","name": "Pixel","colors": ["#ddffa8","#174a38"]},
-    {"id": "airy","name": "Porcelaine","colors": ["#f5bcca","#664361"]}
-  ],
-  "presets": [
-    {"name": "Salle de club","board": "club","pieces": "classic","label": "Staunton · à plat","collection": "materials"},
-    {"name": "Marbre fumé","board": "venato","pieces": "venato","label": "Marbre sculpté · 3D","collection": "materials"},
-    {"name": "Glacier","board": "glacier","pieces": "opal","label": "Verre opalin · 3D","collection": "materials"},
-    {"name": "Acier brossé","board": "titanium","pieces": "titanium","label": "Titane · 3D","collection": "materials"},
-    {"name": "Ultraviolet","board": "ultraviolet","pieces": "neon","label": "Tubes néon · à plat","collection": "colors"},
-    {"name": "Citron acide","board": "acid","pieces": "riso","label": "Riso · à plat","collection": "colors"},
-    {"name": "Lagon","board": "lagon","pieces": "enamel","label": "Émail · 3D","collection": "colors"},
-    {"name": "Outremer","board": "outremer","pieces": "opal","label": "Verre opalin · 3D","collection": "colors"},
-    {"name": "Noyer","board": "walnut","pieces": "nordic","label": "Bois tourné · 3D","collection": "worlds"},
-    {"name": "Matrix","board": "matrix","pieces": "alloy","label": "Pixel art · à plat","collection": "worlds"},
-    {"name": "Sakura","board": "sakura","pieces": "airy","label": "Porcelaine · 3D","collection": "worlds"},
-    {"name": "Japon","board": "japan","pieces": "lacquer","label": "Estampe · à plat","collection": "worlds"}
-  ]
+ "defaults": {
+  "board": "wood4",
+  "pieces": "cburnett"
+ },
+ "boards": [
+  {
+   "id": "brown",
+   "name": {
+    "fr": "Marron",
+    "en": "Brown",
+    "es": "Marrón",
+    "pt-BR": "Marrom",
+    "de": "Braun"
+   },
+   "source": "lichess",
+   "licence": "AGPL-3.0-or-later · lila authors, pirouetti",
+   "light": "#f0d9b5",
+   "dark": "#b58863"
+  },
+  {
+   "id": "blue",
+   "name": {
+    "fr": "Bleu",
+    "en": "Blue",
+    "es": "Azul",
+    "pt-BR": "Azul",
+    "de": "Blau"
+   },
+   "source": "lichess",
+   "licence": "AGPL-3.0-or-later · lila authors, pirouetti",
+   "light": "#dee3e6",
+   "dark": "#8ca2ad"
+  },
+  {
+   "id": "green",
+   "name": {
+    "fr": "Vert",
+    "en": "Green",
+    "es": "Verde",
+    "pt-BR": "Verde",
+    "de": "Grün"
+   },
+   "source": "lichess",
+   "licence": "AGPL-3.0-or-later · lila authors, pirouetti",
+   "light": "#ffffdd",
+   "dark": "#86a666"
+  },
+  {
+   "id": "purple",
+   "name": {
+    "fr": "Violet",
+    "en": "Purple",
+    "es": "Morado",
+    "pt-BR": "Roxo",
+    "de": "Lila"
+   },
+   "source": "lichess",
+   "licence": "AGPL-3.0-or-later · lila authors, pirouetti",
+   "light": "#9f90b0",
+   "dark": "#7d4a8d"
+  },
+  {
+   "id": "ic",
+   "name": {
+    "fr": "IC",
+    "en": "IC",
+    "es": "IC",
+    "pt-BR": "IC",
+    "de": "IC"
+   },
+   "source": "lichess",
+   "licence": "AGPL-3.0-or-later · lila authors, pirouetti",
+   "light": "#ececec",
+   "dark": "#c1c18e"
+  },
+  {
+   "id": "wood4",
+   "name": {
+    "fr": "Bois 4",
+    "en": "Wood 4",
+    "es": "Madera 4",
+    "pt-BR": "Madeira 4",
+    "de": "Holz 4"
+   },
+   "source": "lichess",
+   "licence": "AGPL-3.0-or-later · lila authors, pirouetti",
+   "image": "webp",
+   "light": "#bd9a64",
+   "dark": "#865a36"
+  },
+  {
+   "id": "wood",
+   "name": {
+    "fr": "Bois",
+    "en": "Wood",
+    "es": "Madera",
+    "pt-BR": "Madeira",
+    "de": "Holz"
+   },
+   "source": "lichess",
+   "licence": "AGPL-3.0-or-later · lila authors, pirouetti",
+   "image": "webp",
+   "light": "#d8a15a",
+   "dark": "#9b5824"
+  },
+  {
+   "id": "wood2",
+   "name": {
+    "fr": "Bois 2",
+    "en": "Wood 2",
+    "es": "Madera 2",
+    "pt-BR": "Madeira 2",
+    "de": "Holz 2"
+   },
+   "source": "lichess",
+   "licence": "AGPL-3.0-or-later · lila authors, pirouetti",
+   "image": "webp",
+   "light": "#977c4e",
+   "dark": "#775d2f"
+  },
+  {
+   "id": "wood3",
+   "name": {
+    "fr": "Bois 3",
+    "en": "Wood 3",
+    "es": "Madera 3",
+    "pt-BR": "Madeira 3",
+    "de": "Holz 3"
+   },
+   "source": "lichess",
+   "licence": "AGPL-3.0-or-later · lila authors, pirouetti",
+   "image": "webp",
+   "light": "#bbaf9f",
+   "dark": "#835f38"
+  },
+  {
+   "id": "maple",
+   "name": {
+    "fr": "Érable",
+    "en": "Maple",
+    "es": "Arce",
+    "pt-BR": "Bordo",
+    "de": "Ahorn"
+   },
+   "source": "lichess",
+   "licence": "AGPL-3.0-or-later · lila authors, pirouetti",
+   "image": "webp",
+   "light": "#dfbe92",
+   "dark": "#b56f3b"
+  },
+  {
+   "id": "maple2",
+   "name": {
+    "fr": "Érable 2",
+    "en": "Maple 2",
+    "es": "Arce 2",
+    "pt-BR": "Bordo 2",
+    "de": "Ahorn 2"
+   },
+   "source": "lichess",
+   "licence": "AGPL-3.0-or-later · lila authors, pirouetti",
+   "image": "webp",
+   "light": "#ddc096",
+   "dark": "#ab775a"
+  },
+  {
+   "id": "olive",
+   "name": {
+    "fr": "Olive",
+    "en": "Olive",
+    "es": "Oliva",
+    "pt-BR": "Oliva",
+    "de": "Olive"
+   },
+   "source": "lichess",
+   "licence": "AGPL-3.0-or-later · lila authors, pirouetti",
+   "image": "webp",
+   "light": "#aea795",
+   "dark": "#847c6a"
+  },
+  {
+   "id": "marble",
+   "name": {
+    "fr": "Marbre",
+    "en": "Marble",
+    "es": "Mármol",
+    "pt-BR": "Mármore",
+    "de": "Marmor"
+   },
+   "source": "lichess",
+   "licence": "AGPL-3.0-or-later · lila authors, pirouetti",
+   "image": "webp",
+   "light": "#7e9580",
+   "dark": "#627961"
+  },
+  {
+   "id": "blue-marble",
+   "name": {
+    "fr": "Marbre bleu",
+    "en": "Blue marble",
+    "es": "Mármol azul",
+    "pt-BR": "Mármore azul",
+    "de": "Blauer Marmor"
+   },
+   "source": "lichess",
+   "licence": "AGPL-3.0-or-later · lila authors, pirouetti",
+   "image": "webp",
+   "light": "#e6e0d4",
+   "dark": "#95a0af"
+  },
+  {
+   "id": "blue2",
+   "name": {
+    "fr": "Bleu 2",
+    "en": "Blue 2",
+    "es": "Azul 2",
+    "pt-BR": "Azul 2",
+    "de": "Blau 2"
+   },
+   "source": "lichess",
+   "licence": "AGPL-3.0-or-later · lila authors, pirouetti",
+   "image": "webp",
+   "light": "#8297ac",
+   "dark": "#5f768a"
+  },
+  {
+   "id": "blue3",
+   "name": {
+    "fr": "Bleu 3",
+    "en": "Blue 3",
+    "es": "Azul 3",
+    "pt-BR": "Azul 3",
+    "de": "Blau 3"
+   },
+   "source": "lichess",
+   "licence": "AGPL-3.0-or-later · lila authors, pirouetti",
+   "image": "webp",
+   "light": "#c3cdd7",
+   "dark": "#4676a9"
+  },
+  {
+   "id": "canvas2",
+   "name": {
+    "fr": "Toile",
+    "en": "Canvas",
+    "es": "Lienzo",
+    "pt-BR": "Tela",
+    "de": "Leinwand"
+   },
+   "source": "lichess",
+   "licence": "AGPL-3.0-or-later · lila authors, pirouetti",
+   "image": "webp",
+   "light": "#cccfe0",
+   "dark": "#73839e"
+  },
+  {
+   "id": "leather",
+   "name": {
+    "fr": "Cuir",
+    "en": "Leather",
+    "es": "Cuero",
+    "pt-BR": "Couro",
+    "de": "Leder"
+   },
+   "source": "lichess",
+   "licence": "AGPL-3.0-or-later · lila authors, pirouetti",
+   "image": "webp",
+   "light": "#cecec6",
+   "dark": "#c18d12"
+  },
+  {
+   "id": "metal",
+   "name": {
+    "fr": "Métal",
+    "en": "Metal",
+    "es": "Metal",
+    "pt-BR": "Metal",
+    "de": "Metall"
+   },
+   "source": "lichess",
+   "licence": "AGPL-3.0-or-later · lila authors, pirouetti",
+   "image": "webp",
+   "light": "#b1b1b1",
+   "dark": "#7b7b7b"
+  },
+  {
+   "id": "grey",
+   "name": {
+    "fr": "Gris",
+    "en": "Grey",
+    "es": "Gris",
+    "pt-BR": "Cinza",
+    "de": "Grau"
+   },
+   "source": "lichess",
+   "licence": "AGPL-3.0-or-later · lila authors, pirouetti",
+   "image": "webp",
+   "light": "#a9a9a9",
+   "dark": "#888888"
+  },
+  {
+   "id": "green-plastic",
+   "name": {
+    "fr": "Plastique vert",
+    "en": "Green plastic",
+    "es": "Plástico verde",
+    "pt-BR": "Plástico verde",
+    "de": "Grüner Kunststoff"
+   },
+   "source": "lichess",
+   "licence": "AGPL-3.0-or-later · lila authors, pirouetti",
+   "image": "webp",
+   "light": "#f1f6b2",
+   "dark": "#59935d"
+  },
+  {
+   "id": "pink-pyramid",
+   "name": {
+    "fr": "Pyramide rose",
+    "en": "Pink pyramid",
+    "es": "Pirámide rosa",
+    "pt-BR": "Pirâmide rosa",
+    "de": "Rosa Pyramide"
+   },
+   "source": "lichess",
+   "licence": "AGPL-3.0-or-later · lila authors, pirouetti",
+   "image": "webp",
+   "light": "#edeebf",
+   "dark": "#f27575"
+  },
+  {
+   "id": "purple-diag",
+   "name": {
+    "fr": "Violet rayé",
+    "en": "Purple stripes",
+    "es": "Morado rayado",
+    "pt-BR": "Roxo listrado",
+    "de": "Lila gestreift"
+   },
+   "source": "lichess",
+   "licence": "AGPL-3.0-or-later · lila authors, pirouetti",
+   "image": "webp",
+   "light": "#e3d8ee",
+   "dark": "#977cb2"
+  },
+  {
+   "id": "newspaper",
+   "name": {
+    "fr": "Journal",
+    "en": "Newspaper",
+    "es": "Periódico",
+    "pt-BR": "Jornal",
+    "de": "Zeitung"
+   },
+   "source": "lichess",
+   "licence": "AGPL-3.0-or-later · lila authors, pirouetti",
+   "image": "svg",
+   "light": "#f5f1e8",
+   "dark": "#b8b1a2"
+  },
+  {
+   "id": "xc-marqueterie",
+   "name": {
+    "fr": "Marqueterie",
+    "en": "Marquetry",
+    "es": "Marquetería",
+    "pt-BR": "Marchetaria",
+    "de": "Intarsie"
+   },
+   "source": "xchess",
+   "licence": "XChess",
+   "image": "webp",
+   "light": "#e6c796",
+   "dark": "#6e4125"
+  },
+  {
+   "id": "xc-erable",
+   "name": {
+    "fr": "Érable miel",
+    "en": "Honey maple",
+    "es": "Arce miel",
+    "pt-BR": "Bordo mel",
+    "de": "Honigahorn"
+   },
+   "source": "xchess",
+   "licence": "XChess",
+   "image": "webp",
+   "light": "#f0dcb6",
+   "dark": "#b7824d"
+  },
+  {
+   "id": "xc-ebene",
+   "name": {
+    "fr": "Ébène et buis",
+    "en": "Ebony and boxwood",
+    "es": "Ébano y boj",
+    "pt-BR": "Ébano e buxo",
+    "de": "Ebenholz und Buchs"
+   },
+   "source": "xchess",
+   "licence": "XChess",
+   "image": "webp",
+   "light": "#deceb2",
+   "dark": "#332720"
+  },
+  {
+   "id": "xc-carrare",
+   "name": {
+    "fr": "Carrare et serpentine",
+    "en": "Carrara and serpentine",
+    "es": "Carrara y serpentina",
+    "pt-BR": "Carrara e serpentina",
+    "de": "Carrara und Serpentin"
+   },
+   "source": "xchess",
+   "licence": "XChess",
+   "image": "webp",
+   "light": "#e7e3dd",
+   "dark": "#3d584d"
+  },
+  {
+   "id": "xc-onyx",
+   "name": {
+    "fr": "Onyx et travertin",
+    "en": "Onyx and travertine",
+    "es": "Ónix y travertino",
+    "pt-BR": "Ônix e travertino",
+    "de": "Onyx und Travertin"
+   },
+   "source": "xchess",
+   "licence": "XChess",
+   "image": "webp",
+   "light": "#dad0bc",
+   "dark": "#2a292e"
+  },
+  {
+   "id": "xc-ardoise",
+   "name": {
+    "fr": "Ardoise",
+    "en": "Slate",
+    "es": "Pizarra",
+    "pt-BR": "Ardósia",
+    "de": "Schiefer"
+   },
+   "source": "xchess",
+   "licence": "XChess",
+   "image": "webp",
+   "light": "#c7cccd",
+   "dark": "#4d5761"
+  },
+  {
+   "id": "xc-lin",
+   "name": {
+    "fr": "Lin et indigo",
+    "en": "Linen and indigo",
+    "es": "Lino e índigo",
+    "pt-BR": "Linho e índigo",
+    "de": "Leinen und Indigo"
+   },
+   "source": "xchess",
+   "licence": "XChess",
+   "image": "webp",
+   "light": "#ede5d2",
+   "dark": "#6b8097"
+  },
+  {
+   "id": "xc-terrecuite",
+   "name": {
+    "fr": "Terre cuite",
+    "en": "Terracotta",
+    "es": "Terracota",
+    "pt-BR": "Terracota",
+    "de": "Terrakotta"
+   },
+   "source": "xchess",
+   "licence": "XChess",
+   "image": "webp",
+   "light": "#e6ccad",
+   "dark": "#a55840"
+  },
+  {
+   "id": "xc-tournoi",
+   "name": {
+    "fr": "Tournoi",
+    "en": "Tournament",
+    "es": "Torneo",
+    "pt-BR": "Torneio",
+    "de": "Turnier"
+   },
+   "source": "solid",
+   "licence": "XChess",
+   "light": "#ebecd0",
+   "dark": "#739552"
+  },
+  {
+   "id": "xc-brume",
+   "name": {
+    "fr": "Brume",
+    "en": "Mist",
+    "es": "Bruma",
+    "pt-BR": "Névoa",
+    "de": "Nebel"
+   },
+   "source": "solid",
+   "licence": "XChess",
+   "light": "#e6eaed",
+   "dark": "#8797a6"
+  },
+  {
+   "id": "xc-sable",
+   "name": {
+    "fr": "Sable",
+    "en": "Sand",
+    "es": "Arena",
+    "pt-BR": "Areia",
+    "de": "Sand"
+   },
+   "source": "solid",
+   "licence": "XChess",
+   "light": "#f1e4cf",
+   "dark": "#bb8f5d"
+  },
+  {
+   "id": "xc-amethyste",
+   "name": {
+    "fr": "Améthyste",
+    "en": "Amethyst",
+    "es": "Amatista",
+    "pt-BR": "Ametista",
+    "de": "Amethyst"
+   },
+   "source": "solid",
+   "licence": "XChess",
+   "light": "#e7e0fb",
+   "dark": "#8a73d6"
+  },
+  {
+   "id": "xc-emeraude",
+   "name": {
+    "fr": "Émeraude",
+    "en": "Emerald",
+    "es": "Esmeralda",
+    "pt-BR": "Esmeralda",
+    "de": "Smaragd"
+   },
+   "source": "solid",
+   "licence": "XChess",
+   "light": "#e0f0e7",
+   "dark": "#4f9d7f"
+  },
+  {
+   "id": "xc-corail",
+   "name": {
+    "fr": "Corail",
+    "en": "Coral",
+    "es": "Coral",
+    "pt-BR": "Coral",
+    "de": "Koralle"
+   },
+   "source": "solid",
+   "licence": "XChess",
+   "light": "#f8e5dc",
+   "dark": "#cd735f"
+  },
+  {
+   "id": "xc-saphir",
+   "name": {
+    "fr": "Saphir",
+    "en": "Sapphire",
+    "es": "Zafiro",
+    "pt-BR": "Safira",
+    "de": "Saphir"
+   },
+   "source": "solid",
+   "licence": "XChess",
+   "light": "#dde7fa",
+   "dark": "#5b7fc4"
+  },
+  {
+   "id": "xc-nuit",
+   "name": {
+    "fr": "Nuit douce",
+    "en": "Soft night",
+    "es": "Noche suave",
+    "pt-BR": "Noite suave",
+    "de": "Sanfte Nacht"
+   },
+   "source": "solid",
+   "licence": "XChess",
+   "light": "#bdbccb",
+   "dark": "#5d5b72"
+  }
+ ],
+ "sets": [
+  {
+   "id": "cburnett",
+   "name": "Cburnett",
+   "group": "classic",
+   "licence": "GPL-2.0-or-later · Colin M.L. Burnett"
+  },
+  {
+   "id": "merida",
+   "name": "Merida",
+   "group": "classic",
+   "licence": "GPL-2.0-or-later · Armando Hernandez Marroquin"
+  },
+  {
+   "id": "chessnut",
+   "name": "Chessnut",
+   "group": "classic",
+   "licence": "Apache-2.0 · Alexis Luengas"
+  },
+  {
+   "id": "kosal",
+   "name": "Kosal",
+   "group": "classic",
+   "licence": "AGPL-3.0-or-later · lila authors"
+  },
+  {
+   "id": "mpchess",
+   "name": "MPChess",
+   "group": "classic",
+   "licence": "GPL-3.0-or-later · Maxime Chupin"
+  },
+  {
+   "id": "governor",
+   "name": "Governor",
+   "group": "classic",
+   "licence": "AGPL-3.0-or-later · lila authors"
+  },
+  {
+   "id": "pirouetti",
+   "name": "Pirouetti",
+   "group": "classic",
+   "licence": "AGPL-3.0-or-later · pirouetti"
+  },
+  {
+   "id": "papercut",
+   "name": "Papercut",
+   "group": "classic",
+   "licence": "CC-BY-4.0 · Nikolay Anzarov"
+  },
+  {
+   "id": "fantasy",
+   "name": "Fantasy",
+   "group": "illustrated",
+   "licence": "MIT · Maurizio Monge"
+  },
+  {
+   "id": "celtic",
+   "name": "Celtic",
+   "group": "illustrated",
+   "licence": "MIT · Maurizio Monge"
+  },
+  {
+   "id": "spatial",
+   "name": "Spatial",
+   "group": "illustrated",
+   "licence": "MIT · Maurizio Monge"
+  },
+  {
+   "id": "rhosgfx",
+   "name": "RhosGFX",
+   "group": "illustrated",
+   "licence": "CC0-1.0 · RhosGFX"
+  },
+  {
+   "id": "firi",
+   "name": "Firi",
+   "group": "illustrated",
+   "licence": "CC-BY-4.0 · James Faure"
+  },
+  {
+   "id": "pixel",
+   "name": "Pixel",
+   "group": "fun",
+   "licence": "AGPL-3.0-or-later · therealqtpi"
+  },
+  {
+   "id": "kiwen-suwi",
+   "name": "Kiwen-suwi",
+   "group": "fun",
+   "licence": "CC-BY-4.0 · neverRare"
+  },
+  {
+   "id": "letter",
+   "name": {
+    "fr": "Lettres",
+    "en": "Letters",
+    "es": "Letras",
+    "pt-BR": "Letras",
+    "de": "Buchstaben"
+   },
+   "group": "fun",
+   "licence": "AGPL-3.0-or-later · usolando"
+  },
+  {
+   "id": "shapes",
+   "name": {
+    "fr": "Formes",
+    "en": "Shapes",
+    "es": "Formas",
+    "pt-BR": "Formas",
+    "de": "Formen"
+   },
+   "group": "fun",
+   "licence": "CC-BY-SA-4.0 · flugsio"
+  },
+  {
+   "id": "xc-relief",
+   "name": {
+    "fr": "Relief ivoire",
+    "en": "Ivory relief",
+    "es": "Relieve marfil",
+    "pt-BR": "Relevo marfim",
+    "de": "Elfenbeinrelief"
+   },
+   "group": "xchess",
+   "licence": "GPL-2.0-or-later · XChess, from Cburnett"
+  },
+  {
+   "id": "xc-club",
+   "name": {
+    "fr": "Club",
+    "en": "Club",
+    "es": "Club",
+    "pt-BR": "Clube",
+    "de": "Klub"
+   },
+   "group": "xchess",
+   "licence": "GPL-2.0-or-later · XChess, from Cburnett"
+  },
+  {
+   "id": "xc-ambre",
+   "name": {
+    "fr": "Ambre et améthyste",
+    "en": "Amber and amethyst",
+    "es": "Ámbar y amatista",
+    "pt-BR": "Âmbar e ametista",
+    "de": "Bernstein und Amethyst"
+   },
+   "group": "xchess",
+   "licence": "Apache-2.0 · XChess, from Chessnut"
+  }
+ ]
 }

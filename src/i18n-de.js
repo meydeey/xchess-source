@@ -1,11 +1,4 @@
 export const deMessages = {
-  'settings.boardTheme': 'Brettdesign',
-  'settings.boardThemeLocked': '{theme} (noch gesperrt)',
-  'board.current': 'Klassisch',
-  'board.club': 'Verein',
-  'board.burrow': 'Schiefer',
-  'board.code': 'Code',
-  'board.passage': 'Passage',
   'coach.firstTitle': 'Spiele deine erste Eröffnung',
   'coach.firstLead': 'Spiele einen geführten Zug in der Italienischen Partie und erfahre, warum er funktioniert.',
   'coach.firstStart': 'Lektion starten',

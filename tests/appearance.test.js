@@ -1,48 +1,59 @@
 import { describe, expect, test } from 'bun:test'
-import { appearanceBoards, appearanceDefaults, appearancePresets, appearanceSets, normalizeAppearance, resolveAppearance } from '../src/core/appearance.js'
+import { existsSync, readFileSync } from 'node:fs'
+import {
+  appearanceBoards, appearanceDefaults, appearanceName, appearanceSets, BOARD_GROUPS, boardImageUrl, normalizeAppearance,
+  PIECE_GROUPS, PIECE_KEYS, pieceImageUrl, resolveAppearance,
+} from '../src/core/appearance.js'
 import { makeEvent, replayJournal } from '../src/core/journal.js'
-import { FLAT_ART, PIECE_IMAGES } from '../src/ui/appearance-art.js'
+import { LOCALES } from '../src/i18n.js'
+
+const publicFile = (url) => new URL(`../public${url}`, import.meta.url)
 
 describe('board appearance', () => {
-  const available = ['current', 'club']
-
-  test('presets and pieces have the assets shipped with the approved catalog', () => {
-    expect(appearanceBoards.size).toBe(20)
-    expect(appearanceSets.size).toBe(16)
-    expect(appearancePresets.length).toBe(12)
-    for (const { board, pieces } of appearancePresets) {
-      expect(appearanceBoards.has(board)).toBe(true)
-      expect(appearanceSets.has(pieces)).toBe(true)
+  test('the catalogue ships 40 boards and 20 piece sets with every asset', () => {
+    expect(appearanceBoards.size).toBe(40)
+    expect(appearanceSets.size).toBe(20)
+    for (const board of appearanceBoards.values()) {
+      expect(BOARD_GROUPS).toContain(board.source)
+      expect(board.light).toMatch(/^#[0-9a-f]{6}$/)
+      expect(board.dark).toMatch(/^#[0-9a-f]{6}$/)
+      expect(board.licence).toBeTruthy()
+      for (const locale of LOCALES) expect(appearanceName(board, locale)).toBeTruthy()
+      if (board.image) expect(existsSync(publicFile(boardImageUrl(board)))).toBe(true)
     }
-    for (const id of appearanceSets.keys()) {
-      for (const side of 'wb') {
-        for (const role of 'prnbqk') expect((FLAT_ART[id] ?? PIECE_IMAGES[id])[side + role]).toBeTruthy()
-      }
+    for (const set of appearanceSets.values()) {
+      expect(PIECE_GROUPS).toContain(set.group)
+      expect(set.licence).toBeTruthy()
+      for (const locale of LOCALES) expect(appearanceName(set, locale)).toBeTruthy()
+      for (const key of PIECE_KEYS) expect(existsSync(publicFile(pieceImageUrl(set.id, key)))).toBe(true)
     }
   })
 
-  test('legacy settings and locked rewards keep their original behavior', () => {
-    expect(resolveAppearance({ boardTheme: 'club' }, available)).toEqual({ ...appearanceDefaults, legacy: 'club' })
-    expect(resolveAppearance({ boardTheme: 'passage' }, available).legacy).toBe('current')
-    expect(normalizeAppearance({ board: 'legacy:passage' }, available).board).toBeNull()
-    expect(normalizeAppearance({ board: 'legacy:passage' }, [...available, 'passage']).board).toBe('legacy:passage')
-    expect(normalizeAppearance({ board: 'club' }, available).board).toBe('club')
+  test('no shipped set carries a non-commercial licence', () => {
+    for (const { licence } of [...appearanceBoards.values(), ...appearanceSets.values()]) expect(licence).not.toMatch(/NC/)
   })
 
-  test('invalid colors and unrecognized selections fall back safely', () => {
+  test('the offline web app precaches every board image and piece', () => {
+    const worker = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8')
+    for (const board of appearanceBoards.values()) if (board.image) expect(worker).toContain(`'${board.id}.${board.image}'`)
+    for (const set of appearanceSets.keys()) expect(worker).toContain(`'${set}'`)
+  })
+
+  test('retired identifiers, legacy themes and colour overrides fall back to the defaults', () => {
+    expect(appearanceDefaults).toEqual({ board: 'wood4', pieces: 'cburnett', size: 92, coords: true, shadow: false })
+    expect(resolveAppearance({ boardTheme: 'club' })).toEqual(appearanceDefaults)
+    expect(normalizeAppearance({ board: 'legacy:passage', pieces: 'standard' })).toEqual(appearanceDefaults)
     expect(normalizeAppearance({
-      board: 'missing', pieces: 'missing', size: 106,
-      squares: { light: '#FFFFFF', dark: 'var(--x)' }, tints: { light: 'red', dark: '#123456' },
-    }, available)).toEqual(appearanceDefaults)
+      board: 'venato', pieces: 'neon', size: 106, textures: false,
+      squares: { light: '#ffffff', dark: '#000000' }, tints: { light: '#123456', dark: '#654321' },
+    })).toEqual(appearanceDefaults)
+    expect(normalizeAppearance(null)).toEqual(appearanceDefaults)
   })
 
-  test('journal replay keeps the full appearance in a single setting', () => {
-    const style = {
-      board: 'ultraviolet', pieces: 'venato', size: 82, textures: false, coords: false,
-      squares: { light: '#ffb0c0', dark: '#324690' }, tints: { light: '#afa978', dark: '#004090' },
-    }
+  test('journal replay keeps the chosen board, pieces and display options', () => {
+    const style = { board: 'xc-carrare', pieces: 'xc-relief', size: 82, coords: false, shadow: true }
     const saved = makeEvent('setting', { key: 'boardAppearance', value: style }, 'device')
     const { settings } = replayJournal([saved])
-    expect(resolveAppearance(settings, available)).toEqual({ ...style, legacy: 'current' })
+    expect(resolveAppearance(settings)).toEqual(style)
   })
 })

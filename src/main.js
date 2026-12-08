@@ -2,10 +2,10 @@
 // progression) persisté via platform.store (contrat 14.6), et le bus d'actions clavier / menu natif
 // qui relie les raccourcis web et platform.onMenu aux mêmes noms d'action.
 import './style.css'
-import './board-themes.css'
 import './visual-shell.css'
 import './kit.css'
 import './appearance.css'
+import './settings.css'
 import { platform } from './platform/index.js'
 import { createPersister } from './platform/persister.js'
 import { canonicalOpeningId, selection } from './data.js'
@@ -31,7 +31,6 @@ import * as settings from './ui/settings.js'
 import * as selftest from './ui/selftest.js'
 import { createMusic, MUSIC_TRACKS } from './ui/music.js'
 import { openMusicAudio, unlock as unlockSound } from './ui/sound.js'
-import { boardThemesFor } from './core/board-themes.js'
 import { resolveAppearance } from './core/appearance.js'
 import { applyAppearance } from './ui/appearance.js'
 import { createGame, renderChip } from './ui/game.js'
@@ -55,9 +54,8 @@ const actionBus = createActionBus()
 let screen = null
 let mountToken = 0
 let game = null // contrôleur du jeu (src/ui/game.js), créé au démarrage après l'état
-let availableBoardThemes = boardThemesFor()
 function applyBoardTheme() {
-  applyAppearance(document.documentElement, resolveAppearance(state.settings, availableBoardThemes))
+  applyAppearance(document.documentElement, resolveAppearance(state.settings))
 }
 
 // ---------- sauvegarde confirmée (spec V2, L0 point 8) et message temporaire ----------
@@ -286,7 +284,7 @@ function parseRoute() {
   if (parts[0] === 'progress' && parts[1] === 'path') return { name: 'challenges', params: {} }
   if (parts[0] === 'progress') return { name: 'progress', params: { tab: parts[1] } }
   if (parts[0] === 'stats') return { name: 'progress', params: { tab: 'stats' } }
-  if (parts[0] === 'settings') return { name: 'settings', params: { help: parts[1] === 'help' } }
+  if (parts[0] === 'settings') return { name: 'settings', params: { help: parts[1] === 'help', section: parts[1] || null } }
   if (!storeBuild && parts[0] === 'selftest') return { name: 'selftest', params: {} }
   if (parts[0] === 'library') return { name: 'library', params: { tab: parts[1], q: parts[2] ? decodeRouteSegment(parts[2]) : undefined } }
   return { name: 'today', params: {} }
@@ -320,7 +318,6 @@ function makeCtx(route) {
     getPuzzleAttempts,
     saveRevengeCheckpoint,
     getRevengeCheckpoint,
-    availableBoardThemes,
     getGameEvents,
     getChallengePath,
     getMastery,
@@ -488,7 +485,6 @@ async function boot() {
   })
   game = createGame({ state, store: platform.store, persister, journal: journalEnabled ? journalForGame : null, navigate })
   await game.load()
-  availableBoardThemes = boardThemesFor(journalEvents)
   applyBoardTheme()
   game.subscribe((g) => renderChip(chipEl, g, state.settings.locale))
   renderChip(chipEl, game.state, state.settings.locale)

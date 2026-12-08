@@ -3,7 +3,7 @@ import { trainingMessages } from './i18n-training.js'
 import { gameMessages } from './i18n-game.js'
 import { challengeMessages } from './i18n-challenges.js'
 import { masteryMessages } from './i18n-mastery.js'
-import { appearanceMessages, boardMessages } from './i18n-board-themes.js'
+import { settingsMessages } from './i18n-settings.js'
 import { coachMessages } from './i18n-coach.js'
 import { musicMessages } from './i18n-music.js'
 import { openingPracticeMessages } from './i18n-opening-practice.js'
@@ -33,7 +33,7 @@ export function deviceLocale() {
 
 const redesign = Object.fromEntries(LOCALES.map((locale) => [locale, {
   ...homeRedesignMessages[locale], ...openingsRedesignMessages[locale],
-  ...progressRedesignMessages[locale], ...playRedesignMessages[locale], ...revengeMessages[locale], ...appearanceMessages[locale],
+  ...progressRedesignMessages[locale], ...playRedesignMessages[locale], ...revengeMessages[locale], ...settingsMessages[locale],
 }]))
 
 export const messages = {
@@ -52,7 +52,6 @@ export const messages = {
     'settings.importFailed': 'Could not import this backup. Check that it’s an XChess backup file.',
     'library.noResults': 'No openings match. Change your search or filters.',
     'library.emptyRepertoire': 'Add an opening from its page to build your repertoire.',
-    ...boardMessages.en,
     ...coachMessages.en,
     ...musicMessages.en,
     ...openingPracticeMessages.en,
@@ -273,7 +272,6 @@ export const messages = {
     'settings.importFailed': 'Impossible d’importer ce fichier. Vérifie qu’il s’agit d’une sauvegarde XChess.',
     'library.noResults': 'Aucune ouverture ne correspond. Modifie la recherche ou les filtres.',
     'library.emptyRepertoire': 'Ajoute une ouverture depuis sa fiche pour composer ton répertoire.',
-    ...boardMessages.fr,
     ...coachMessages.fr,
     ...musicMessages.fr,
     ...openingPracticeMessages.fr,
@@ -494,7 +492,6 @@ export const messages = {
     'settings.importFailed': 'No se pudo importar el archivo. Comprueba que sea una copia de seguridad de XChess.',
     'library.noResults': 'No hay aperturas que coincidan. Cambia la búsqueda o los filtros.',
     'library.emptyRepertoire': 'Añade una apertura desde su ficha para crear tu repertorio.',
-    ...boardMessages.es,
     ...coachMessages.es,
     ...musicMessages.es,
     ...openingPracticeMessages.es,

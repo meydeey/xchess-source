@@ -633,37 +633,6 @@ main.stage { display: flex; flex-direction: column; gap: 14px; flex: 1 1 auto; m
 .session-screen .session-actions { margin-top: 8px; }
 .btn-start { align-self: flex-start; min-height: 44px; padding: 8px 14px; border: 1px solid var(--accent); border-radius: 4px; background: var(--accent); color: var(--accent-ink); cursor: pointer; font-weight: 600; }
 
-/* ---------- réglages ---------- */
-.music-settings { display: grid; gap: 12px; max-width: 600px; margin: 16px 0 24px; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
-.music-settings-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; }
-.music-settings-controls label { display: grid; gap: 5px; flex: 1 1 13rem; min-width: 0; font-size: 13px; color: var(--muted); }
-.music-settings-controls select { min-height: 44px; width: 100%; padding: 8px 32px 8px 10px; border: 1px solid var(--line); border-radius: 4px; appearance: none; background: linear-gradient(45deg, transparent 49%, var(--muted) 51%) right 14px center / 5px 5px no-repeat, linear-gradient(135deg, var(--muted) 49%, transparent 51%) right 9px center / 5px 5px no-repeat var(--raise); color: var(--ink); font-size: 16px; }
-.music-settings-controls .actions { margin: 0; }
-.music-settings-controls button { min-height: 44px; }
-.music-status { margin: 0; font-size: 13px; }
-.settings-form { display: grid; gap: 16px; max-width: 360px; margin: 16px 0; }
-.settings-form label { display: grid; gap: 5px; font-size: 13px; color: var(--muted); }
-.settings-form label.checkbox { grid-auto-flow: column; justify-content: start; align-items: center; gap: 8px; }
-.settings-form input[type='number'],
-.settings-form select {
-  padding: 8px 10px;
-  border-radius: 4px;
-  border: 1px solid var(--line);
-  background: var(--raise);
-  color: var(--ink);
-  font-size: 14px;
-}
-.settings-form input[type='checkbox'] { width: 16px; height: 16px; }
-.settings-form .btn-test-sound { margin-left: 4px; }
-.band-hint { margin: -6px 0 0; font-size: 12px; color: var(--muted); }
-.backup-settings { max-width: 420px; margin: 24px 0; padding: 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
-.backup-settings p { margin: 8px 0 14px; color: var(--muted); }
-.release-info { margin: 24px 0; color: var(--muted); font-size: 12px; }
-.release-info code { color: var(--text); }
-.release-info a { color: var(--accent); }
-.backup-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.backup-actions button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--raise); cursor: pointer; }
-
 /* ---------- bandeau de sauvegarde et message temporaire (src/main.js) ---------- */
 .save-banner,
 .toast {
@@ -845,16 +814,11 @@ main.stage { display: flex; flex-direction: column; gap: 14px; flex: 1 1 auto; m
   .choice,
   .tabs button { min-height: 44px; }
   .lib-search,
-  .lib-tools select,
-  .settings-form input[type='number'],
-  .settings-form select { font-size: 16px; min-height: 44px; }
-  .lib-tools select,
-  .settings-form select { height: 44px; } /* WebKit ignore min-height sur un select natif */
-  .settings-form { max-width: none; }
+  .lib-tools select { font-size: 16px; min-height: 44px; }
+  .lib-tools select { height: 44px; } /* WebKit ignore min-height sur un select natif */
   /* liens texte (fil d'Ariane, liens-boutons) : zone tactile agrandie sans bouger la mise en page */
   .eyebrow a { padding: 13px 0; margin: -13px 0; }
   .link { min-height: 44px; }
-  .settings-form input[type='checkbox'] { width: 22px; height: 22px; }
   .explain-continue { min-height: 40px; padding: 8px 14px; font-size: 14px; }
   .tabs button { flex: 1 1 auto; padding: 8px 6px; white-space: nowrap; }
 

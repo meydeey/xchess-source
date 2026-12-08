@@ -1,56 +1,34 @@
+/* Board and pieces chosen in Settings (src/ui/appearance.js sets the variables on the document). */
 /* Chessground still owns piece transforms, touch targets and move overlays. */
-[data-board-appearance] :is(.cg-wrap cg-board, .x-board.cg-wrap) { isolation: isolate; }
-[data-board-appearance] :is(.cg-wrap cg-board, .x-board.cg-wrap)::before,
-[data-board-appearance] :is(.cg-wrap cg-board, .x-board.cg-wrap)::after {
-  content: var(--appearance-tiles, none);
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  pointer-events: none;
-  background-image: var(--appearance-grain), var(--appearance-photo);
-  background-size: auto, 48% 48%;
-  background-blend-mode: normal, soft-light;
-  -webkit-mask-size: 25% 25%;
-  mask-size: 25% 25%;
-}
-[data-board-appearance] :is(.cg-wrap cg-board, .x-board.cg-wrap)::before {
-  --appearance-photo: var(--appearance-light-photo);
+[data-board-appearance] .cg-wrap cg-board,
+[data-board-appearance] .x-board.cg-wrap {
   background-color: var(--sq-light);
-  -webkit-mask-image: conic-gradient(transparent 25%, black 0 50%, transparent 0 75%, black 0);
-  mask-image: conic-gradient(transparent 25%, black 0 50%, transparent 0 75%, black 0);
-}
-[data-board-appearance] :is(.cg-wrap cg-board, .x-board.cg-wrap)::after {
-  --appearance-photo: var(--appearance-dark-photo);
-  background-color: var(--sq-dark);
-  -webkit-mask-image: conic-gradient(black 25%, transparent 0 50%, black 0 75%, transparent 0);
-  mask-image: conic-gradient(black 25%, transparent 0 50%, black 0 75%, transparent 0);
+  background-image: var(--appearance-board-image);
+  background-size: var(--appearance-board-size, 25% 25%);
+  background-repeat: repeat;
 }
 
-[data-board-appearance] .cg-wrap coords { display: var(--appearance-coords, flex); }
+/* Highlights readable on every board: warm last move, stronger selection, soft dark move dots. */
+:root {
+  --sq-last: #ffd64f6b;
+  --sq-selected: #ffd64fa0;
+  --sq-dest: #00000042;
+}
+cg-board square.selected { background-color: var(--sq-selected); }
+cg-board square.check { background: radial-gradient(circle closest-side, #e8312ee6 0%, #e8312eb0 45%, #e8312e00 100%); }
+
+[data-board-appearance] .cg-wrap coords { display: var(--appearance-coords, flex); font-family: var(--f-body); font-weight: 700; }
 [data-board-appearance] .cg-wrap coords coord { color: var(--appearance-coord-light, #273a39); }
 [data-board-appearance] .orientation-white :is(.ranks, .files) :nth-child(odd),
 [data-board-appearance] .orientation-black :is(.ranks, .files) :nth-child(even) { color: var(--appearance-coord-dark, #fffdf8); }
 
 [data-board-appearance] .cg-wrap piece:is(.white, .black):is(.pawn, .rook, .knight, .bishop, .queen, .king) {
-  isolation: isolate;
   background-image: var(--appearance-piece);
   background-size: var(--appearance-piece-size, 100%) auto;
   background-position: center;
   background-repeat: no-repeat;
 }
-[data-board-appearance] .cg-wrap piece::after {
-  content: var(--appearance-overlay, none);
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: var(--appearance-tint);
-  mix-blend-mode: color;
-  -webkit-mask: var(--appearance-piece) center / var(--appearance-piece-size, 100%) auto no-repeat;
-  mask: var(--appearance-piece) center / var(--appearance-piece-size, 100%) auto no-repeat;
-}
-.cg-wrap piece.white { --appearance-tint: var(--appearance-w-tint); --appearance-overlay: var(--appearance-w-overlay); }
-.cg-wrap piece.black { --appearance-tint: var(--appearance-b-tint); --appearance-overlay: var(--appearance-b-overlay); }
+[data-piece-shadow] .cg-wrap piece { filter: drop-shadow(0 2px 1.5px #00000059); }
 .cg-wrap piece.white.pawn { --appearance-piece: var(--appearance-wp); }
 .cg-wrap piece.white.rook { --appearance-piece: var(--appearance-wr); }
 .cg-wrap piece.white.knight { --appearance-piece: var(--appearance-wn); }
@@ -63,35 +41,3 @@
 .cg-wrap piece.black.bishop { --appearance-piece: var(--appearance-bb); }
 .cg-wrap piece.black.queen { --appearance-piece: var(--appearance-bq); }
 .cg-wrap piece.black.king { --appearance-piece: var(--appearance-bk); }
-
-.appearance-settings {
-  max-width: 780px;
-  margin-block: 10px 20px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-}
-.appearance-settings summary { min-height: 44px; padding: 11px 14px; cursor: pointer; font-weight: 650; }
-.appearance-settings-body { display: grid; grid-template-columns: minmax(160px, .9fr) minmax(0, 1.1fr); align-items: start; gap: 16px; padding: 0 14px 14px; }
-.appearance-demo { min-width: 0; }
-.appearance-demo .x-board { box-shadow: 0 0 0 1px var(--board-rim); }
-.appearance-demo .x-board coords.files { left: 0; bottom: 0; opacity: 1; }
-.appearance-controls { display: grid; gap: 10px; min-width: 0; }
-.appearance-controls label { display: grid; gap: 5px; font-size: 13px; }
-.appearance-controls select { width: 100%; min-height: 44px; font-size: max(16px, 1em); }
-.appearance-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.appearance-custom { border-block: 1px solid var(--line); }
-.appearance-custom summary { padding-inline: 0; }
-.appearance-colors label, .appearance-toggles label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
-.appearance-colors input { width: 44px; height: 44px; flex: none; }
-.appearance-toggles input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
-.appearance-range { display: grid; grid-template-columns: 1fr auto; align-items: center; margin-top: 10px; }
-.appearance-range input { grid-column: 1 / -1; width: 100%; min-height: 44px; margin: 0; accent-color: var(--accent); }
-.appearance-range output { font-variant-numeric: tabular-nums; font-size: 12px; }
-.appearance-actions button, .appearance-colors button { min-height: 44px; }
-.appearance-status { margin: 0; font-size: 13px; }
-.appearance-status:empty { display: none; }
-@media (max-width: 620px) {
-  .appearance-settings-body { grid-template-columns: minmax(0, 1fr); }
-  .appearance-demo { width: min(100%, 290px); justify-self: center; }
-}

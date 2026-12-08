@@ -165,7 +165,6 @@ body:is([data-section='today'], [data-section='progress']) .app-topbar .app-tool
 .app-work .view:has(.board-screen .board-frame) { padding-top: clamp(10px, 1.5vw, 20px); }
 .card { border-radius: 14px; }
 .cta.primary, .actions .primary, .btn-start { border-radius: 10px; font-weight: 750; }
-.settings-form :is(input, select) { min-height: 44px; }
 #view select { font-size: max(16px, 1em); }
 
 @media (min-width: 861px) and (orientation: landscape) {

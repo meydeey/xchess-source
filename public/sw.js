@@ -21,6 +21,17 @@ const ART = [
   ...OBJECTS.map((name) => `./art/objects/${name}.webp`),
   ...COACHES,
 ]
+// Boards and pieces of Settings (src/core/appearance-catalog.json): the whole catalogue works offline.
+const BOARD_IMAGES = [
+  'wood4.webp', 'wood.webp', 'wood2.webp', 'wood3.webp', 'maple.webp', 'maple2.webp', 'olive.webp', 'marble.webp', 'blue-marble.webp', 'blue2.webp', 'blue3.webp', 'canvas2.webp', 'leather.webp', 'metal.webp', 'grey.webp', 'green-plastic.webp', 'pink-pyramid.webp', 'purple-diag.webp', 'newspaper.svg', 'xc-marqueterie.webp', 'xc-erable.webp', 'xc-ebene.webp', 'xc-carrare.webp', 'xc-onyx.webp', 'xc-ardoise.webp', 'xc-lin.webp', 'xc-terrecuite.webp',
+]
+const PIECE_SETS = [
+  'cburnett', 'merida', 'chessnut', 'kosal', 'mpchess', 'governor', 'pirouetti', 'papercut', 'fantasy', 'celtic', 'spatial', 'rhosgfx', 'firi', 'pixel', 'kiwen-suwi', 'letter', 'shapes', 'xc-relief', 'xc-club', 'xc-ambre',
+]
+const APPEARANCE = [
+  ...BOARD_IMAGES.map((file) => `./appearance/boards/${file}`),
+  ...PIECE_SETS.flatMap((set) => ['wP', 'wN', 'wB', 'wR', 'wQ', 'wK', 'bP', 'bN', 'bB', 'bR', 'bQ', 'bK'].map((piece) => `./appearance/pieces/${set}/${piece}.svg`)),
+]
 const MUSIC = Array.from({ length: 20 }, (_, i) => `./music/${String(i + 1).padStart(2, '0')}.mp3`)
 // The path carries the pack version: voices outlive a build, a v2 pack replaces this whole cache.
 const VOICES = 'xchess-voices-v1'
@@ -30,6 +41,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => Promise.all([
     cache.addAll([...SHELL, ...ART]),
     cache.addAll(MUSIC).catch(() => {}), // A missing download must leave offline chess usable.
+    cache.addAll(APPEARANCE).catch(() => {}),
   ])).then(() => self.skipWaiting()))
 })
 
